@@ -53,7 +53,7 @@ export default function Home() {
             How can we help you grow?
           </h1>
           <p className="mt-4 text-lg text-muted-foreground">
-            We're your workplace concierge. We help companies
+            We&apos;re your workplace concierge. We help companies
             <br />
             like yours achieve their mission.
           </p>

@@ -20,11 +20,15 @@ export function useAnonymousChat() {
       try {
         const parsed = JSON.parse(stored);
         // Convert timestamp strings back to Date objects
-        const messages = parsed.messages.map((msg: any) => ({
+        const messages = parsed.messages.map((msg: Message & { timestamp: string }) => ({
           ...msg,
           timestamp: new Date(msg.timestamp),
         }));
-        setState({ ...parsed, messages });
+        const loadedState = { ...parsed, messages };
+
+        // This is intentional - we need to load state from localStorage on mount
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setState(() => loadedState);
       } catch (error) {
         console.error('Failed to parse stored chat state:', error);
       }

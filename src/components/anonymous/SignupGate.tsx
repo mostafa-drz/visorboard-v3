@@ -27,10 +27,10 @@ export function SignupGate({ open, onOpenChange }: SignupGateProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-2xl">
-            We've got the answers ready.
+            We&apos;ve got the answers ready.
           </DialogTitle>
           <DialogDescription className="text-base">
-            We've prepared a few packages that perfectly fit the needs of your project.
+            We&apos;ve prepared a few packages that perfectly fit the needs of your project.
           </DialogDescription>
         </DialogHeader>
 
@@ -42,7 +42,7 @@ export function SignupGate({ open, onOpenChange }: SignupGateProps) {
             onClick={handleLater}
             className="text-sm text-muted-foreground hover:text-foreground"
           >
-            I'll do this later
+            I&apos;ll do this later
           </button>
         </div>
 
