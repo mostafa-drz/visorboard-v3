@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Header } from '@/components/layout/Header';
+import { ChatInterface } from '@/components/chat/ChatInterface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -19,14 +20,9 @@ export default function Home() {
 
   if (showChat) {
     return (
-      <div className="flex min-h-screen flex-col">
+      <div className="flex h-screen flex-col">
         <Header />
-        <main className="flex flex-1 items-center justify-center p-6">
-          <div className="text-center">
-            <h2 className="text-2xl font-semibold">Chat interface coming next...</h2>
-            <p className="mt-2 text-muted-foreground">Query: {query}</p>
-          </div>
-        </main>
+        <ChatInterface initialQuery={query} />
       </div>
     );
   }
