@@ -1,65 +1,123 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import { Header } from '@/components/layout/Header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { ArrowRight } from 'lucide-react';
 
 export default function Home() {
+  const [query, setQuery] = useState('');
+  const [showChat, setShowChat] = useState(false);
+
+  const handleStartChat = () => {
+    if (query.trim()) {
+      setShowChat(true);
+    }
+  };
+
+  if (showChat) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Header />
+        <main className="flex flex-1 items-center justify-center p-6">
+          <div className="text-center">
+            <h2 className="text-2xl font-semibold">Chat interface coming next...</h2>
+            <p className="mt-2 text-muted-foreground">Query: {query}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex min-h-screen flex-col">
+      <Header />
+
+      {/* Banner */}
+      <div className="border-b border-border bg-background">
+        <div className="mx-auto max-w-7xl px-6 py-3">
+          <div className="flex items-center justify-center gap-3 text-sm">
+            <Badge variant="default" className="bg-blue-600 hover:bg-blue-700">
+              New
+            </Badge>
+            <span className="text-foreground">
+              Pick from pre-built packages to accelerate your growth
+            </span>
+            <button className="text-blue-600 hover:underline">Browse →</button>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+
+      {/* Hero Section */}
+      <main className="flex flex-1 flex-col items-center justify-center px-6 py-20">
+        <div className="w-full max-w-3xl text-center">
+          <h1 className="text-5xl font-bold tracking-tight text-foreground">
+            How can we help you grow?
+          </h1>
+          <p className="mt-4 text-lg text-muted-foreground">
+            We're your workplace concierge. We help companies
+            <br />
+            like yours achieve their mission.
+          </p>
+
+          {/* Search Input */}
+          <div className="mt-12">
+            <div className="relative">
+              <Input
+                type="text"
+                placeholder="I need a frontend engineer to help with my fintech startup..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleStartChat()}
+                className="h-16 pr-16 text-base"
+              />
+              <Button
+                size="icon"
+                className="absolute right-2 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full"
+                onClick={handleStartChat}
+                disabled={!query.trim()}
+              >
+                <ArrowRight className="h-5 w-5" />
+              </Button>
+            </div>
+
+            {/* Category and Package Dropdowns */}
+            <div className="mt-4 flex items-center gap-3 text-sm">
+              <button className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 hover:bg-accent">
+                <span>Engineering</span>
+                <span className="text-muted-foreground">▾</span>
+              </button>
+              <button className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 hover:bg-accent">
+                <span>All Packages</span>
+                <span className="text-muted-foreground">▾</span>
+              </button>
+            </div>
+          </div>
         </div>
       </main>
+
+      {/* Browse Packages Section - Placeholder for now */}
+      <section className="border-t border-border bg-background py-16">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="mb-8 flex items-center justify-between">
+            <h2 className="text-2xl font-semibold">Browse our packages</h2>
+            <button className="text-sm text-blue-600 hover:underline">See all →</button>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="rounded-lg border border-border bg-card p-6">
+                <div className="aspect-video rounded-md bg-muted" />
+                <h3 className="mt-4 font-semibold">Package {i}</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Coming soon in chat experience...
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
