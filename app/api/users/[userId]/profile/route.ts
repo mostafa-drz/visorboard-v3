@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserProfile } from '@/lib/firebase/users';
+import { adminDb } from '@/lib/firebase/admin';
 
 export async function GET(
   request: NextRequest,
@@ -15,14 +15,25 @@ export async function GET(
       );
     }
 
-    const profile = await getUserProfile(userId);
+    // Use Admin SDK to bypass security rules
+    const userDoc = await adminDb.collection('users').doc(userId).get();
 
-    if (!profile) {
+    if (!userDoc.exists) {
       return NextResponse.json(
         { error: 'User profile not found' },
         { status: 404 }
       );
     }
+
+    const data = userDoc.data();
+    const profile = {
+      id: userDoc.id,
+      email: data?.email,
+      role: data?.role,
+      company: data?.company,
+      created_at: data?.created_at?.toDate(),
+      updated_at: data?.updated_at?.toDate(),
+    };
 
     return NextResponse.json(profile);
   } catch (error) {

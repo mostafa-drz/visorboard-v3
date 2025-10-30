@@ -71,6 +71,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
             if (profileResponse.ok) {
               const profile = await profileResponse.json();
               setUserProfile(profile);
+            } else if (profileResponse.status === 404) {
+              // Profile doesn't exist yet - new user hasn't completed onboarding
+              console.log('No profile found - user needs to complete onboarding');
+              setUserProfile(null);
+            } else {
+              console.error('Failed to load user profile:', profileResponse.status);
             }
           } catch (profileError) {
             console.error('Failed to load user profile:', profileError);

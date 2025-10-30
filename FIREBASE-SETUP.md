@@ -168,7 +168,34 @@ Visorboard V3 uses passwordless authentication via magic links - no passwords to
 
 ## Configure Security Rules
 
-### Step 1: Set Up Rules
+Security rules are defined in `firestore.rules` at the project root.
+
+### Option A: Deploy via Firebase CLI (Recommended)
+
+1. Install Firebase CLI if you haven't already:
+   ```bash
+   npm install -g firebase-tools
+   ```
+
+2. Login to Firebase:
+   ```bash
+   firebase login
+   ```
+
+3. Initialize Firebase (if not already done):
+   ```bash
+   firebase init firestore
+   ```
+   - Select your Firebase project
+   - Accept `firestore.rules` as the rules file
+   - Accept `firestore.indexes.json` as the indexes file
+
+4. Deploy the security rules:
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+
+### Option B: Copy-Paste in Firebase Console
 
 1. In Firestore Console, click the **"Rules"** tab
 
