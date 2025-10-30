@@ -34,17 +34,18 @@ export default function LoginPage() {
 
       // Redirect to home (auth context will handle the rest)
       router.push('/');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Login error:', error);
 
       // Handle specific Firebase errors
+      const err = error as { code?: string };
       if (
-        error.code === 'auth/wrong-password' ||
-        error.code === 'auth/user-not-found' ||
-        error.code === 'auth/invalid-credential'
+        err.code === 'auth/wrong-password' ||
+        err.code === 'auth/user-not-found' ||
+        err.code === 'auth/invalid-credential'
       ) {
         setError('Invalid email or password');
-      } else if (error.code === 'auth/invalid-email') {
+      } else if (err.code === 'auth/invalid-email') {
         setError('Invalid email address');
       } else {
         setError('Failed to sign in. Please try again.');

@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify the Firebase ID token
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
+    await adminAuth.verifyIdToken(idToken);
 
     // Create response with HTTPOnly cookie
     const response = NextResponse.json({ success: true });

@@ -45,15 +45,16 @@ export default function SignupPage() {
 
       // Redirect to onboarding
       router.push('/auth/onboarding');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Signup error:', error);
 
       // Handle specific Firebase errors
-      if (error.code === 'auth/email-already-in-use') {
+      const err = error as { code?: string };
+      if (err.code === 'auth/email-already-in-use') {
         setError('An account with this email already exists');
-      } else if (error.code === 'auth/invalid-email') {
+      } else if (err.code === 'auth/invalid-email') {
         setError('Invalid email address');
-      } else if (error.code === 'auth/weak-password') {
+      } else if (err.code === 'auth/weak-password') {
         setError('Password is too weak');
       } else {
         setError('Failed to create account. Please try again.');
