@@ -103,7 +103,9 @@ If you're starting fresh or need a separate environment (staging, testing, etc.)
 
 2. Click **"Get started"** (if this is your first time)
 
-### Step 2: Enable Email/Password
+### Step 2: Enable Email Link (Magic Link)
+
+Visorboard V3 uses passwordless authentication via magic links - no passwords to remember!
 
 1. Click the **"Sign-in method"** tab
 
@@ -113,14 +115,22 @@ If you're starting fresh or need a separate environment (staging, testing, etc.)
 
 4. Toggle **"Enable"** to ON
 
-5. **Email link (passwordless sign-in):** Leave this OFF
+5. **Email link (passwordless sign-in):** Toggle this to **ON** as well
 
 6. Click **"Save"**
 
 ### What You Should See
 
 - Email/Password provider shows **"Enabled"** in green
+- "Email link (passwordless sign-in)" shows as **enabled**
 - Status indicator shows as active
+
+### How It Works
+
+- Users enter just their email address (no password)
+- Firebase sends them a magic link via email
+- They click the link to sign in automatically
+- Simpler, more secure, and better user experience
 
 ---
 
