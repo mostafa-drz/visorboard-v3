@@ -200,59 +200,78 @@ users/{userId}/session (single document, not collection)
 
 ### Phase 3: AI Integration
 
-**Focus:** OpenAI + Vercel AI SDK
+**Focus:** OpenAI Assistants API + Vercel AI SDK
+
+**IMPORTANT: Use OpenAI Assistants API (NOT Chat Completions)**
+
+**Why Assistants API:**
+- Built-in thread management (OpenAI manages conversation state)
+- Automatic Vector Store search via `file_search` tool
+- Less code to maintain (no manual embedding logic)
+- Better context management across sessions
+- Seamless Vercel AI SDK integration with `AssistantResponse`
 
 **Reference Vercel AI SDK Examples:**
 - Study `/Users/mostafa/Dev/vercel-ai-sdk/ai-chatbot/` for patterns
-- Check API route structure
-- Review tool/function calling examples
+- Look for Assistants API integration examples
+- Check `AssistantResponse` and `useAssistant` hook patterns
+- Review tool/function calling with Assistants
 
 **Tasks:**
-1. Install Vercel AI SDK: `npm install ai`
-2. Install OpenAI SDK: `npm install openai`
-3. Set up OpenAI client
-4. Create Vector Store in OpenAI console
-5. Upload CSV files to Vector Store
-6. Implement `/api/chat` route with streaming
-7. Define 3 tools (searchPackages, showContactForm, getRequestStatus)
-8. Integrate `useChat` hook in frontend
+1. Install dependencies: `npm install ai @ai-sdk/openai`
+2. Create Vector Store in OpenAI console
+3. Upload CSV files to Vector Store
+4. Create Assistant in OpenAI console:
+   - Enable `file_search` tool
+   - Attach Vector Store
+   - Configure system instructions
+   - Copy Assistant ID
+5. Implement `/api/chat` route with `AssistantResponse`
+6. Define 3 custom tools (searchPackages, showContactForm, getRequestStatus)
+7. Integrate `useAssistant` hook in frontend
+8. Handle thread creation/retrieval
 
 **Files to Create:**
-- `src/lib/ai/openai.ts`
-- `src/lib/ai/vector-store.ts`
-- `src/lib/ai/tools.ts`
-- `src/app/api/chat/route.ts`
-- `src/hooks/useAuthenticatedChat.ts`
+- `src/lib/ai/openai.ts` - OpenAI client setup
+- `src/lib/ai/tools.ts` - Custom tool implementations
+- `src/app/api/chat/route.ts` - Assistants API streaming endpoint
+- `src/hooks/useAuthenticatedChat.ts` - Frontend chat logic
 
-**Key Code Pattern (from Vercel AI SDK):**
+**Key Code Pattern (Assistants API):**
 
 ```typescript
 // app/api/chat/route.ts
-import { streamText } from 'ai';
-import { openai } from '@/lib/ai/openai';
+import { AssistantResponse } from 'ai';
+import OpenAI from 'openai';
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export async function POST(req: Request) {
-  const { messages } = await req.json();
+  const { threadId, message, userId } = await req.json();
 
-  const result = streamText({
-    model: openai('gpt-4-turbo'),
-    messages,
-    tools: {
-      searchPackages: {
-        description: 'Search for service packages',
-        parameters: z.object({
-          query: z.string(),
-          category: z.string().optional(),
-        }),
-        execute: async ({ query, category }) => {
-          // Vector store search
-          return packages;
-        },
-      },
-    },
+  // Create or retrieve thread
+  const thread = threadId
+    ? await openai.beta.threads.retrieve(threadId)
+    : await openai.beta.threads.create();
+
+  // Add user message
+  await openai.beta.threads.messages.create(thread.id, {
+    role: 'user',
+    content: message,
   });
 
-  return result.toDataStreamResponse();
+  // Stream assistant response
+  return AssistantResponse(
+    { threadId: thread.id, messageId: message.id },
+    async ({ forwardStream }) => {
+      const runStream = openai.beta.threads.runs.stream(thread.id, {
+        assistant_id: process.env.OPENAI_ASSISTANT_ID!,
+      });
+
+      // Handle tool calls (see MILESTONE-3.md for full example)
+      await forwardStream(runStream);
+    }
+  );
 }
 ```
 

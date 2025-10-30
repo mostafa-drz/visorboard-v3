@@ -14,44 +14,57 @@ Integrate real AI conversation with OpenAI GPT-4 and Vector Store RAG for authen
 
 ## What's Built
 
-### OpenAI Setup
-- OpenAI client configuration
-- Vector Store created in OpenAI console
+### OpenAI Assistants API Setup
+- **Use OpenAI Assistants API** (not Chat Completions API)
+- Create Assistant in OpenAI console with `file_search` tool
+- Attach Vector Store to Assistant
 - Service catalog CSVs uploaded to Vector Store
-- Environment variables for API key and Vector Store ID
+- Environment variables for API key, Assistant ID, and Vector Store ID
 
 ### Vercel AI SDK Integration
-- Install and configure Vercel AI SDK
-- `/api/chat` route with streaming support
+- Install and configure Vercel AI SDK with OpenAI provider
+- `/api/chat` route with streaming support for Assistants API
 - `useChat` hook integration in frontend
 - Streaming message display with typing indicators
+- Tool invocations handled via Vercel AI SDK
 
-### AI Function Calling (Tools)
-Three tools available to authenticated users:
+### Why Assistants API?
+- **Built-in thread management** - OpenAI manages conversation state
+- **Automatic Vector Store search** - `file_search` tool works automatically
+- **Less code to maintain** - No manual embedding or search logic
+- **Better context management** - Threads maintain full history
+- **Seamless integration** - Works great with Vercel AI SDK
+
+### AI Tools (Custom Function Calls)
+Three custom tools callable by the Assistant:
 
 1. **`searchPackages`**
    - Input: query (string), category (optional string)
-   - Queries OpenAI Vector Store for relevant services
-   - Returns ranked package recommendations
+   - Queries OpenAI Vector Store via file_search
+   - Returns JSON array of package recommendations
+   - Frontend renders as package cards with checkboxes
    - AI decides when to call based on conversation
 
 2. **`showContactForm`**
    - Input: none
-   - Signals to frontend to display contact form
-   - Returns confirmation message
+   - Returns signal flag to frontend
+   - Frontend detects tool invocation in stream
+   - Frontend renders contact form component
    - AI calls when user wants to submit request
 
 3. **`getRequestStatus`**
    - Input: requestId (optional string)
    - Queries Firestore for quotation request status
-   - Returns status and details
+   - Returns JSON with status and details
+   - AI presents status in friendly format
    - AI calls when user asks about their requests
 
 ### OpenAI Thread Management
-- Create new thread on first authenticated message
+- Create new Assistant thread on first authenticated message
 - Store `thread_id` in Firestore session
-- Reuse thread for all subsequent messages
-- Thread maintains full conversation history
+- Reuse same thread for all subsequent messages
+- Thread maintains full conversation history server-side
+- No need to send full history with each request
 
 ### Dual Flow Support
 **Anonymous Users (Milestone 1 behavior):**
@@ -86,11 +99,14 @@ Three tools available to authenticated users:
 
 ## Acceptance Criteria
 
-### OpenAI Setup
+### OpenAI Assistants API Setup
 - [ ] OpenAI API key configured in environment
 - [ ] Vector Store created in OpenAI console
 - [ ] All 3 CSV files uploaded to Vector Store
-- [ ] Vector Store ID saved in environment variables
+- [ ] Assistant created with file_search tool enabled
+- [ ] Vector Store attached to Assistant
+- [ ] Assistant ID and Vector Store ID saved in environment variables
+- [ ] Assistant instructions/system prompt configured
 
 ### Anonymous Flow (Unchanged)
 - [ ] Anonymous users still get mocked responses
@@ -151,14 +167,20 @@ Three tools available to authenticated users:
 
 ### External Dependencies
 ```bash
-npm install ai openai
+npm install ai @ai-sdk/openai
 ```
 
-### OpenAI Setup (Manual)
+### OpenAI Assistants Setup (Manual)
 1. Create Vector Store in OpenAI console
 2. Upload CSVs from V2 `/public/data/` directory
 3. Copy Vector Store ID
-4. Get OpenAI API key
+4. Create Assistant with:
+   - Model: gpt-4-turbo or gpt-4o
+   - Tools: Enable `file_search`
+   - Attach Vector Store to Assistant
+   - Configure system instructions (see AI System Prompt section)
+5. Copy Assistant ID
+6. Get OpenAI API key
 
 ### From Vercel AI SDK Examples
 Reference: `/Users/mostafa/Dev/vercel-ai-sdk/`
@@ -185,10 +207,13 @@ Reference: `/Users/mostafa/Dev/vercel-ai-sdk/`
 Add to `.env.local`:
 
 ```bash
-# OpenAI
+# OpenAI Assistants API
 OPENAI_API_KEY=sk-proj-...
+OPENAI_ASSISTANT_ID=asst_...
 OPENAI_VECTOR_STORE_ID=vs_...
 ```
+
+Note: Vector Store ID is optional to store - it's already attached to the Assistant. Keeping it for reference/documentation purposes.
 
 ---
 
@@ -197,32 +222,97 @@ OPENAI_VECTOR_STORE_ID=vs_...
 ### `/app/api/chat/route.ts`
 
 ```typescript
-import { streamText } from 'ai';
-import { openai } from '@ai-sdk/openai';
+import { AssistantResponse } from 'ai';
+import OpenAI from 'openai';
 import { searchPackages, showContactForm, getRequestStatus } from '@/lib/ai/tools';
 
+// Initialize OpenAI client
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+
 export async function POST(req: Request) {
-  const { messages, userId, threadId } = await req.json();
+  const { threadId, message, userId } = await req.json();
 
   // Verify authentication
   if (!userId) {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  const result = streamText({
-    model: openai('gpt-4-turbo'),
-    messages,
-    tools: {
-      searchPackages,
-      showContactForm,
-      getRequestStatus,
-    },
-    // Additional config for Vector Store
+  // Create thread if doesn't exist
+  const thread = threadId
+    ? await openai.beta.threads.retrieve(threadId)
+    : await openai.beta.threads.create();
+
+  // Add user message to thread
+  await openai.beta.threads.messages.create(thread.id, {
+    role: 'user',
+    content: message,
   });
 
-  return result.toDataStreamResponse();
+  // Stream the assistant response
+  return AssistantResponse(
+    { threadId: thread.id, messageId: message.id },
+    async ({ forwardStream, sendDataMessage }) => {
+      // Run the assistant
+      const runStream = openai.beta.threads.runs.stream(thread.id, {
+        assistant_id: process.env.OPENAI_ASSISTANT_ID!,
+      });
+
+      // Handle tool calls
+      let runResult = await forwardStream(runStream);
+
+      while (runResult?.status === 'requires_action' &&
+             runResult.required_action?.type === 'submit_tool_outputs') {
+        const toolOutputs = await Promise.all(
+          runResult.required_action.submit_tool_outputs.tool_calls.map(
+            async (toolCall: any) => {
+              const parameters = JSON.parse(toolCall.function.arguments);
+
+              // Execute custom tools
+              let output;
+              switch (toolCall.function.name) {
+                case 'searchPackages':
+                  output = await searchPackages(parameters);
+                  break;
+                case 'showContactForm':
+                  output = await showContactForm();
+                  break;
+                case 'getRequestStatus':
+                  output = await getRequestStatus(parameters);
+                  break;
+                default:
+                  output = { error: 'Unknown tool' };
+              }
+
+              return {
+                tool_call_id: toolCall.id,
+                output: JSON.stringify(output),
+              };
+            }
+          )
+        );
+
+        // Submit tool outputs and continue streaming
+        runResult = await forwardStream(
+          openai.beta.threads.runs.submitToolOutputsStream(
+            thread.id,
+            runResult.id,
+            { tool_outputs: toolOutputs }
+          )
+        );
+      }
+    }
+  );
 }
 ```
+
+**Key Points:**
+- Uses `AssistantResponse` from Vercel AI SDK for streaming Assistants API
+- Manages thread creation/retrieval
+- Handles tool calls (function calling) with custom tools
+- Streams responses back to frontend via `forwardStream`
+- `file_search` tool works automatically (no custom code needed)
 
 ---
 

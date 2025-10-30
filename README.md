@@ -62,10 +62,11 @@ Visorboard acts as an intelligent concierge that:
 - shadcn/ui (Radix UI primitives)
 
 **AI & Search:**
-- Vercel AI SDK (`ai` package) - Chat streaming & function calling
-- OpenAI GPT-4 - Conversational AI
-- OpenAI Vector Store - RAG over service catalog
-- OpenAI Embeddings - Semantic search
+- Vercel AI SDK (`ai` package) - Chat streaming with `AssistantResponse`
+- OpenAI Assistants API - Conversational AI with built-in thread management
+- OpenAI GPT-4 (via Assistant) - Natural language understanding
+- OpenAI Vector Store - RAG over service catalog via `file_search` tool
+- Custom function calling - searchPackages, showContactForm, getRequestStatus
 
 **Backend & Database:**
 - Next.js API Routes
@@ -319,8 +320,9 @@ NEXT_PUBLIC_FIREBASE_APP_ID=...
 # Firebase Admin (Server-side - KEEP SECRET!)
 FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
 
-# OpenAI (Milestone 3+)
+# OpenAI Assistants API (Milestone 3+)
 OPENAI_API_KEY=sk-...
+OPENAI_ASSISTANT_ID=asst_...
 OPENAI_VECTOR_STORE_ID=vs_...
 ```
 

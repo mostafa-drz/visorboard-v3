@@ -17,9 +17,12 @@ Complete the end-to-end user journey by enabling package selection, quotation re
 ### Package Selection UI
 - Checkboxes on package cards in chat (already built in M1/M3)
 - Multi-select capability (select 1 or more packages)
-- Visual feedback for selected state
-- Submit button appears when 1+ packages selected
+- Visual feedback for selected state (border, background, checkmark)
+- **Frontend state management** - selections stored in component state
+- **Explicit submit button** appears when 1+ packages selected
 - Submit button positioned prominently in chat
+- No automatic Firestore sync until submission
+- Package selections persist during conversation until submitted
 
 ### Contact Form Component
 - Form appears in chat when submit button clicked
