@@ -14,8 +14,7 @@ interface SignupGateProps {
 
 export function SignupGate({ open, onOpenChange }: SignupGateProps) {
   const handleSignUp = () => {
-    // TODO: Navigate to signup page in Milestone 2
-    console.log('Sign up clicked');
+    window.location.href = '/auth/signup';
   };
 
   const handleLater = () => {
