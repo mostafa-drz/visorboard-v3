@@ -305,12 +305,10 @@ visorboard-v3/
 
 ## Environment Variables
 
-```bash
-# OpenAI
-OPENAI_API_KEY=sk-...
-OPENAI_VECTOR_STORE_ID=vs_...
+Create a `.env.local` file in the project root with the following variables:
 
-# Firebase Client
+```bash
+# Firebase Client (Public)
 NEXT_PUBLIC_FIREBASE_API_KEY=...
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
@@ -318,11 +316,23 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
 NEXT_PUBLIC_FIREBASE_APP_ID=...
 
-# Firebase Admin (Server-side)
-FIREBASE_PROJECT_ID=...
-FIREBASE_CLIENT_EMAIL=...
-FIREBASE_PRIVATE_KEY=...
+# Firebase Admin (Server-side - KEEP SECRET!)
+FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
+
+# OpenAI (Milestone 3+)
+OPENAI_API_KEY=sk-...
+OPENAI_VECTOR_STORE_ID=vs_...
 ```
+
+**📖 For detailed setup instructions, see [FIREBASE-SETUP.md](./FIREBASE-SETUP.md)**
+
+This guide includes:
+- Step-by-step Firebase project creation
+- How to enable Authentication and Firestore
+- Security rules configuration
+- Getting credentials from Firebase Console
+- Service account key setup
+- Troubleshooting common issues
 
 ---
 
@@ -369,18 +379,69 @@ FIREBASE_PRIVATE_KEY=...
 
 ## Getting Started
 
+### Prerequisites
+
+- Node.js 18+ installed
+- Firebase project with Authentication and Firestore enabled
+- (Optional) Access to Visorboard V2 `.env.local` for existing credentials
+
+### Setup Steps
+
+**1. Install dependencies**
 ```bash
-# Install dependencies
 npm install
+```
 
-# Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your keys
+**2. Configure Firebase** (First-time setup)
 
-# Run development server
+Follow the comprehensive setup guide: **[FIREBASE-SETUP.md](./FIREBASE-SETUP.md)**
+
+This includes:
+- Creating/configuring Firebase project
+- Enabling Authentication with Email/Password
+- Setting up Firestore database
+- Configuring security rules
+- Getting web app credentials
+- Setting up Admin SDK
+
+**3. Create `.env.local` file**
+
+```bash
+# Copy the environment variables from Firebase Console
+# See FIREBASE-SETUP.md for detailed instructions
+
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+# ... (see Environment Variables section above)
+```
+
+**4. Run development server**
+```bash
 npm run dev
+```
 
-# Open http://localhost:3000
+**5. Open your browser**
+```
+http://localhost:3000
+```
+
+**6. Verify setup**
+- Create a test account at `/auth/signup`
+- Check Firebase Console → Firestore to see user document created
+- Verify no errors in browser console
+
+### Quick Start (For Team Members)
+
+If you have access to Visorboard V2:
+
+```bash
+# 1. Copy Firebase credentials from V2
+cp ../visorboard-v2/.env.local .env.local
+
+# 2. Install and run
+npm install
+npm run dev
 ```
 
 ---
