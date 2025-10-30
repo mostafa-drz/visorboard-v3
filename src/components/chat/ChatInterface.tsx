@@ -20,6 +20,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
   const [input, setInput] = useState('');
   const [showSignupGate, setShowSignupGate] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const initializedRef = useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -29,9 +30,11 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     scrollToBottom();
   }, [state.messages]);
 
-  // Initialize chat with user's query
+  // Initialize chat with user's query (only once)
   useEffect(() => {
-    if (state.messages.length === 0 && initialQuery) {
+    if (!initializedRef.current && state.messages.length === 0 && initialQuery) {
+      initializedRef.current = true;
+
       addMessage({ role: 'user', content: initialQuery });
 
       // Add first question after a short delay
@@ -40,7 +43,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         setStep('q1');
       }, 500);
     }
-  }, [initialQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [initialQuery, state.messages.length, addMessage, setStep]);
 
   const handleQuickReply = (questionId: 'q1' | 'q2' | 'q3', value: string, label: string) => {
     // Add user's answer

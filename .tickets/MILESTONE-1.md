@@ -1,6 +1,6 @@
 # MILESTONE-1: Anonymous Experience
 
-**Status:** Not Started
+**Status:** Testing
 
 ---
 
