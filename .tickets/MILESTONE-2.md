@@ -1,6 +1,6 @@
 # MILESTONE-2: Authentication & Onboarding
 
-**Status:** Not Started
+**Status:** In Progress
 
 **Depends On:** MILESTONE-1 (Complete)
 
