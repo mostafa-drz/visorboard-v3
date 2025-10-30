@@ -326,15 +326,7 @@ OPENAI_ASSISTANT_ID=asst_...
 OPENAI_VECTOR_STORE_ID=vs_...
 ```
 
-**📖 For detailed setup instructions, see [FIREBASE-SETUP.md](./FIREBASE-SETUP.md)**
-
-This guide includes:
-- Step-by-step Firebase project creation
-- How to enable Authentication and Firestore
-- Security rules configuration
-- Getting credentials from Firebase Console
-- Service account key setup
-- Troubleshooting common issues
+See `.env.example` for a complete template with inline comments.
 
 ---
 
@@ -381,59 +373,7 @@ This guide includes:
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 18+ installed
-- Firebase project with Authentication and Firestore enabled
-- (Optional) Access to Visorboard V2 `.env.local` for existing credentials
-
-### Setup Steps
-
-**1. Install dependencies**
-```bash
-npm install
-```
-
-**2. Configure Firebase** (First-time setup)
-
-Follow the comprehensive setup guide: **[FIREBASE-SETUP.md](./FIREBASE-SETUP.md)**
-
-This includes:
-- Creating/configuring Firebase project
-- Enabling Authentication with Email/Password
-- Setting up Firestore database
-- Configuring security rules
-- Getting web app credentials
-- Setting up Admin SDK
-
-**3. Create `.env.local` file**
-
-```bash
-# Copy the environment variables from Firebase Console
-# See FIREBASE-SETUP.md for detailed instructions
-
-NEXT_PUBLIC_FIREBASE_API_KEY=...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
-# ... (see Environment Variables section above)
-```
-
-**4. Run development server**
-```bash
-npm run dev
-```
-
-**5. Open your browser**
-```
-http://localhost:3000
-```
-
-**6. Verify setup**
-- Create a test account at `/auth/signup`
-- Check Firebase Console → Firestore to see user document created
-- Verify no errors in browser console
-
-### Quick Start (For Team Members)
+### Quick Start (Existing Team Members)
 
 If you have access to Visorboard V2:
 
@@ -444,6 +384,71 @@ cp ../visorboard-v2/.env.local .env.local
 # 2. Install and run
 npm install
 npm run dev
+```
+
+### First-Time Setup
+
+**1. Install dependencies**
+```bash
+npm install
+```
+
+**2. Firebase Setup**
+
+**Option A: Use existing V2 project (recommended)**
+- Get credentials from V2 `.env.local`
+- Verify Firebase Console has Auth + Firestore enabled
+
+**Option B: Create new Firebase project**
+1. Go to [Firebase Console](https://console.firebase.google.com/) → Add project
+2. Enable Authentication → Email/Password + Email link (passwordless)
+3. Create Firestore database (production mode)
+4. Get web app credentials from Project Settings
+5. Generate service account key for Admin SDK
+
+**3. Deploy Security Rules**
+
+```bash
+# Install Firebase CLI
+npm install -g firebase-tools
+
+# Login and initialize
+firebase login
+firebase init firestore  # Select your project, accept firestore.rules
+
+# Deploy rules
+firebase deploy --only firestore:rules
+```
+
+**4. Environment Variables**
+
+Create `.env.local`:
+
+```bash
+# Firebase Client
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+NEXT_PUBLIC_FIREBASE_APP_ID=...
+
+# Firebase Admin (minified JSON, one line)
+FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
+
+# OpenAI (for Milestone 3+)
+# OPENAI_API_KEY=sk-...
+# OPENAI_ASSISTANT_ID=asst_...
+# OPENAI_VECTOR_STORE_ID=vs_...
+```
+
+**5. Run & Verify**
+
+```bash
+npm run dev
+# Open http://localhost:3000
+# Test signup at /auth/signup
+# Verify user created in Firebase Console → Firestore
 ```
 
 ---
