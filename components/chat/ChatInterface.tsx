@@ -35,7 +35,6 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
 
   // Authenticated user state
   const [authMessages, setAuthMessages] = useState<AuthMessage[]>([]);
-  const [threadId, setThreadId] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [currentStreamContent, setCurrentStreamContent] = useState('');
   const authInitializedRef = useRef(false);
@@ -60,14 +59,13 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     scrollToBottom();
   }, [state.messages, authMessages]);
 
-  // Load existing authenticated session (messages + thread + selected services)
+  // Load existing authenticated session (messages + selected services)
   useEffect(() => {
     const loadSession = async () => {
       if (!user || authInitializedRef.current) return;
       try {
         const session = await getUserSession(user.uid);
         if (session) {
-          setThreadId(session.thread_id);
           setAuthMessages(session.messages as unknown as AuthMessage[]);
           setSelectedServiceIds(session.selected_service_ids || []);
           authInitializedRef.current = true;
@@ -87,12 +85,24 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     }
   }, [userProfile, showContactFormUI, contactEmail]);
 
-  // Send message to OpenAI Assistants API
+  // Send message to AI API
   const sendMessageToAssistant = useCallback(async (message: string) => {
     if (!user) return;
 
     setIsStreaming(true);
     setCurrentStreamContent('');
+
+    // Add user message to the conversation
+    const userMessage: AuthMessage = {
+      id: `${Date.now()}-user`,
+      role: 'user',
+      content: message,
+      timestamp: new Date(),
+    };
+
+    // Build messages array from history + new message
+    const updatedMessages = [...authMessages, userMessage];
+    setAuthMessages(updatedMessages);
 
     try {
       const response = await fetch('/api/chat', {
@@ -101,8 +111,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          threadId,
-          message,
+          messages: updatedMessages,
           userId: user.uid,
         }),
       });
@@ -115,100 +124,42 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         throw new Error('No response body');
       }
 
-      // Handle SSE stream
+      // Handle text stream from Vercel AI SDK
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let buffer = '';
       const assistantMessageId = `${Date.now()}-assistant`;
       let accumulatedContent = '';
 
       while (true) {
         const { done, value } = await reader.read();
 
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-
-              switch (data.type) {
-                case 'thread_id':
-                  setThreadId(data.threadId);
-                  // Save thread ID to Firestore
-                  if (data.threadId && !threadId) {
-                    await fetch('/api/users/session', {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        userId: user.uid,
-                        threadId: data.threadId,
-                      }),
-                    });
-                  }
-                  break;
-
-                case 'text_delta':
-                  accumulatedContent += data.content;
-                  setCurrentStreamContent(accumulatedContent);
-                  break;
-
-                case 'done':
-                  // Finalize the assistant message
-                  if (accumulatedContent) {
-                    setAuthMessages(prev => {
-                      const assistantMsg: AuthMessage = {
-                        id: assistantMessageId,
-                        role: 'assistant',
-                        content: accumulatedContent,
-                        timestamp: new Date(),
-                      };
-                      const next: AuthMessage[] = [...prev, assistantMsg];
-                      // Persist updated messages
-                      if (user) {
-                        updateSessionMessages(user.uid, next as unknown as Message[]).catch(() => {});
-                      }
-                      return next;
-                    });
-                    setCurrentStreamContent('');
-                  }
-                  setIsStreaming(false);
-                  break;
-
-                case 'error':
-                  console.error('Stream error:', data.error);
-                  setIsStreaming(false);
-                  break;
-
-                case 'tool_result':
-                  if (data.tool === 'searchPackages' && data.result?.packages) {
-                    setToolPackages(data.result.packages);
-                    // Auto-select first package if none selected
-                    if (selectedServiceIds.length === 0 && data.result.packages.length > 0) {
-                      const firstPackageId = data.result.packages[0].id;
-                      setSelectedServiceIds([firstPackageId]);
-                      if (user) {
-                        updateSelectedServices(user.uid, [firstPackageId]).catch(() => {});
-                      }
-                    }
-                  }
-                  if (data.tool === 'showContactForm' && data.result?.show) {
-                    setShowContactFormUI(true);
-                  }
-                  if (data.tool === 'getRequestStatus' && data.result?.requests) {
-                    setRequestStatuses(data.result.requests);
-                  }
-                  break;
+        if (done) {
+          // Finalize the assistant message
+          if (accumulatedContent) {
+            setAuthMessages(prev => {
+              const assistantMsg: AuthMessage = {
+                id: assistantMessageId,
+                role: 'assistant',
+                content: accumulatedContent,
+                timestamp: new Date(),
+              };
+              const next: AuthMessage[] = [...prev, assistantMsg];
+              // Persist updated messages
+              if (user) {
+                updateSessionMessages(user.uid, next as unknown as Message[]).catch(() => {});
               }
-            } catch (parseError) {
-              console.error('Error parsing SSE data:', parseError);
-            }
+              return next;
+            });
+            setCurrentStreamContent('');
           }
+          setIsStreaming(false);
+          break;
         }
+
+        // Decode and accumulate text chunks
+        const chunk = decoder.decode(value, { stream: true });
+        accumulatedContent += chunk;
+        setCurrentStreamContent(accumulatedContent);
       }
     } catch (error) {
       console.error('Error sending message:', error);
@@ -221,7 +172,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       setIsStreaming(false);
       setCurrentStreamContent('');
     }
-  }, [user, threadId, selectedServiceIds]);
+  }, [user, authMessages]);
 
   // Initialize authenticated user chat with initial query when no history exists
   useEffect(() => {
