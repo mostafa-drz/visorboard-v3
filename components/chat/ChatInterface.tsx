@@ -85,6 +85,29 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     }
   }, [userProfile, showContactFormUI, contactEmail]);
 
+  // Handle tool results from the stream
+  const handleToolResult = useCallback((toolResult: any) => {
+    const { toolCallId, toolName, result } = toolResult;
+
+    console.log('[handleToolResult]', { toolName, result });
+
+    if (toolName === 'searchPackages' && result?.packages) {
+      setToolPackages(result.packages);
+      // Auto-select first package if none selected
+      if (selectedServiceIds.length === 0 && result.packages.length > 0) {
+        const firstPackageId = result.packages[0].id;
+        setSelectedServiceIds([firstPackageId]);
+        if (user) {
+          updateSelectedServices(user.uid, [firstPackageId]).catch(() => {});
+        }
+      }
+    } else if (toolName === 'showContactForm' && result?.show) {
+      setShowContactFormUI(true);
+    } else if (toolName === 'getRequestStatus' && result?.requests) {
+      setRequestStatuses(result.requests);
+    }
+  }, [user, selectedServiceIds]);
+
   // Send message to AI API
   const sendMessageToAssistant = useCallback(async (message: string) => {
     if (!user) return;
@@ -124,11 +147,12 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         throw new Error('No response body');
       }
 
-      // Handle text stream from Vercel AI SDK
+      // Handle data stream from Vercel AI SDK
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       const assistantMessageId = `${Date.now()}-assistant`;
       let accumulatedContent = '';
+      let buffer = '';
 
       while (true) {
         const { done, value } = await reader.read();
@@ -156,10 +180,57 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
           break;
         }
 
-        // Decode and accumulate text chunks
-        const chunk = decoder.decode(value, { stream: true });
-        accumulatedContent += chunk;
-        setCurrentStreamContent(accumulatedContent);
+        // Decode chunk and add to buffer
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.trim() || line === 'data: [DONE]') continue;
+
+          try {
+            // SSE format: "data: {...}"
+            if (line.startsWith('data: ')) {
+              const data = JSON.parse(line.substring(6));
+
+              console.log('[Stream] Event:', data.type, data);
+
+              // Handle different event types
+              switch (data.type) {
+                case 'text-delta':
+                  // Text chunk
+                  accumulatedContent += data.textDelta;
+                  setCurrentStreamContent(accumulatedContent);
+                  break;
+
+                case 'tool-input-available':
+                  // Tool was called
+                  console.log('[Stream] Tool called:', data.toolName, data.input);
+                  break;
+
+                case 'tool-output-available':
+                  // Tool result available
+                  console.log('[Stream] Tool result:', data.toolName, data.output);
+                  handleToolResult({
+                    toolCallId: data.toolCallId,
+                    toolName: data.toolName,
+                    result: data.output,
+                  });
+                  break;
+
+                case 'error':
+                  console.error('[Stream] Error:', data.error);
+                  break;
+
+                case 'finish':
+                  console.log('[Stream] Finished:', data.finishReason);
+                  break;
+              }
+            }
+          } catch (parseError) {
+            console.warn('[Stream] Failed to parse line:', line, parseError);
+          }
+        }
       }
     } catch (error) {
       console.error('Error sending message:', error);
@@ -172,7 +243,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       setIsStreaming(false);
       setCurrentStreamContent('');
     }
-  }, [user, authMessages]);
+  }, [user, authMessages, handleToolResult]);
 
   // Initialize authenticated user chat with initial query when no history exists
   useEffect(() => {

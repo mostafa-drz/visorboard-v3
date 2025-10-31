@@ -156,8 +156,8 @@ Be conversational, helpful, and professional.`,
       },
     });
 
-    // Return streaming response using toTextStreamResponse
-    return result.toTextStreamResponse({
+    // Return streaming response with data (text + tool results)
+    return result.toUIMessageStreamResponse({
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache, no-transform',
