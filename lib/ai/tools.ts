@@ -107,3 +107,39 @@ export async function getRequestStatus(params: {
     return { requests: [] };
   }
 }
+
+/**
+ * Tool: createQuotationRequest
+ *
+ * Creates a new quotation request in Firestore for the current user.
+ */
+export async function createQuotationRequest(params: {
+  userId: string;
+  serviceIds: string[];
+  contact: { name?: string; email: string; phone?: string };
+  message?: string;
+}): Promise<{ id: string; status: string }> {
+  try {
+    const { userId, serviceIds, contact, message } = params;
+    if (!userId || !Array.isArray(serviceIds) || serviceIds.length === 0 || !contact?.email) {
+      return Promise.reject(new Error('userId, serviceIds[], and contact.email are required'));
+    }
+
+    const ref = await adminDb.collection('quotation_requests').add({
+      user_id: userId,
+      service_ids: serviceIds,
+      contact_name: contact.name || '',
+      contact_email: contact.email,
+      contact_phone: contact.phone || '',
+      message: message || '',
+      status: 'pending',
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+
+    return { id: ref.id, status: 'pending' };
+  } catch (error) {
+    console.error('Error in createQuotationRequest:', error);
+    return Promise.reject(new Error('Failed to create request'));
+  }
+}

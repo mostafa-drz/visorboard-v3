@@ -43,6 +43,12 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
   const [toolPackages, setToolPackages] = useState<Array<{ id: string; name: string; description: string; category: string }>>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [showContactFormUI, setShowContactFormUI] = useState(false);
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactMsg, setContactMsg] = useState('');
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submitResult, setSubmitResult] = useState<string | null>(null);
   const [requestStatuses, setRequestStatuses] = useState<Array<{ id: string; status: string; created_at: string }>>([]);
   
 
@@ -371,14 +377,50 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
               <div className="rounded-lg border border-border p-4">
                 <div className="mb-2 font-semibold">Request a Quote</div>
                 <div className="grid gap-2">
-                  <Input placeholder="Your name" />
-                  <Input placeholder="Email" type="email" />
-                  <Input placeholder="Phone (optional)" />
-                  <Input placeholder="Message" />
+                  <Input placeholder="Your name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+                  <Input placeholder="Email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+                  <Input placeholder="Phone (optional)" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+                  <Input placeholder="Message" value={contactMsg} onChange={(e) => setContactMsg(e.target.value)} />
                   <div className="flex gap-2">
-                    <Button disabled>Submit (M4)</Button>
+                    <Button
+                      onClick={async () => {
+                        if (!user) return;
+                        if (!contactEmail || selectedServiceIds.length === 0) return;
+                        setSubmitBusy(true);
+                        setSubmitResult(null);
+                        try {
+                          const res = await fetch('/api/requests', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              userId: user.uid,
+                              serviceIds: selectedServiceIds,
+                              contact: { name: contactName, email: contactEmail, phone: contactPhone },
+                              message: contactMsg,
+                            }),
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            setSubmitResult(`Request submitted: ${data.id}`);
+                            setContactMsg('');
+                          } else {
+                            setSubmitResult('Failed to submit');
+                          }
+                        } catch {
+                          setSubmitResult('Failed to submit');
+                        } finally {
+                          setSubmitBusy(false);
+                        }
+                      }}
+                      disabled={submitBusy || !contactEmail || selectedServiceIds.length === 0}
+                    >
+                      {submitBusy ? 'Submitting...' : 'Submit'}
+                    </Button>
                     <Button variant="secondary" onClick={() => setShowContactFormUI(false)}>Close</Button>
                   </div>
+                  {submitResult && (
+                    <div className="text-sm text-muted-foreground">{submitResult}</div>
+                  )}
                 </div>
               </div>
             )}

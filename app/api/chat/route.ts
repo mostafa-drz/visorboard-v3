@@ -1,13 +1,12 @@
 import { NextRequest } from 'next/server';
 import { openai, ASSISTANT_ID } from '@/lib/ai/openai';
-import { searchPackages, showContactForm, getRequestStatus } from '@/lib/ai/tools';
+import { searchPackages, showContactForm, getRequestStatus, createQuotationRequest } from '@/lib/ai/tools';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60; // 60 seconds max for streaming
 
 export async function POST(req: NextRequest) {
   try {
-    console.log('Chat API request received', req);
     const body = await req.json();
     const { threadId, message, userId } = body;
 
@@ -120,6 +119,19 @@ export async function POST(req: NextRequest) {
                               )
                             );
                             break;
+
+                          case 'createQuotationRequest': {
+                            const payload = { ...args, userId } as {
+                              userId: string; serviceIds: string[]; contact: { name?: string; email: string; phone?: string }; message?: string;
+                            };
+                            output = await createQuotationRequest(payload);
+                            controller.enqueue(
+                              encoder.encode(
+                                `data: ${JSON.stringify({ type: 'tool_result', tool: 'createQuotationRequest', result: output })}\n\n`
+                              )
+                            );
+                            break;
+                          }
 
                           default:
                             output = { error: `Unknown tool: ${toolCall.function.name}` };
