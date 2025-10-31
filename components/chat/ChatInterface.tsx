@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/firebase/auth-context';
+import { getUserSession, updateSessionMessages, updateSelectedServices } from '@/lib/firebase/sessions';
+import type { Message } from '@/lib/types/chat';
 import { useAnonymousChat } from '@/hooks/useAnonymousChat';
 import { mockQuestions, mockPackages } from '@/lib/mock-data';
 import { MessageBubble } from './MessageBubble';
 import { QuickReplyButtons } from './QuickReplyButtons';
 import { PackageCard } from './PackageCard';
 import { SignupGate } from '../anonymous/SignupGate';
-import { AuthenticatedChat } from './AuthenticatedChat';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Send, Loader2 } from 'lucide-react';
@@ -17,13 +18,39 @@ interface ChatInterfaceProps {
   initialQuery: string;
 }
 
+interface AuthMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: Date;
+}
+
 export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, userProfile, loading: authLoading } = useAuth();
   const { state, addMessage, setStep, setAnswer, togglePackage } = useAnonymousChat();
   const [input, setInput] = useState('');
   const [showSignupGate, setShowSignupGate] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const initializedRef = useRef(false);
+
+  // Authenticated user state
+  const [authMessages, setAuthMessages] = useState<AuthMessage[]>([]);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [currentStreamContent, setCurrentStreamContent] = useState('');
+  const authInitializedRef = useRef(false);
+  // Tool UI state (authenticated)
+  const [toolPackages, setToolPackages] = useState<Array<{ id: string; name: string; description: string; category: string }>>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [showContactFormUI, setShowContactFormUI] = useState(false);
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactMsg, setContactMsg] = useState('');
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submitResult, setSubmitResult] = useState<string | null>(null);
+  const [requestStatuses, setRequestStatuses] = useState<Array<{ id: string; status: string; created_at: string }>>([]);
+  
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -31,7 +58,191 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
 
   useEffect(() => {
     scrollToBottom();
-  }, [state.messages]);
+  }, [state.messages, authMessages]);
+
+  // Load existing authenticated session (messages + thread + selected services)
+  useEffect(() => {
+    const loadSession = async () => {
+      if (!user || authInitializedRef.current) return;
+      try {
+        const session = await getUserSession(user.uid);
+        if (session) {
+          setThreadId(session.thread_id);
+          setAuthMessages(session.messages as unknown as AuthMessage[]);
+          setSelectedServiceIds(session.selected_service_ids || []);
+          authInitializedRef.current = true;
+        }
+      } catch {
+        // Non-blocking if session not found
+      }
+    };
+    loadSession();
+  }, [user]);
+
+  // Pre-fill contact form when userProfile is available or when form is shown
+  useEffect(() => {
+    if (userProfile && (showContactFormUI || !contactEmail)) {
+      setContactName(userProfile.company || '');
+      setContactEmail(userProfile.email || '');
+    }
+  }, [userProfile, showContactFormUI, contactEmail]);
+
+  // Send message to OpenAI Assistants API
+  const sendMessageToAssistant = useCallback(async (message: string) => {
+    if (!user) return;
+
+    setIsStreaming(true);
+    setCurrentStreamContent('');
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          threadId,
+          message,
+          userId: user.uid,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get response from assistant');
+      }
+
+      if (!response.body) {
+        throw new Error('No response body');
+      }
+
+      // Handle SSE stream
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const assistantMessageId = `${Date.now()}-assistant`;
+      let accumulatedContent = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+
+              switch (data.type) {
+                case 'thread_id':
+                  setThreadId(data.threadId);
+                  // Save thread ID to Firestore
+                  if (data.threadId && !threadId) {
+                    await fetch('/api/users/session', {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        userId: user.uid,
+                        threadId: data.threadId,
+                      }),
+                    });
+                  }
+                  break;
+
+                case 'text_delta':
+                  accumulatedContent += data.content;
+                  setCurrentStreamContent(accumulatedContent);
+                  break;
+
+                case 'done':
+                  // Finalize the assistant message
+                  if (accumulatedContent) {
+                    setAuthMessages(prev => {
+                      const assistantMsg: AuthMessage = {
+                        id: assistantMessageId,
+                        role: 'assistant',
+                        content: accumulatedContent,
+                        timestamp: new Date(),
+                      };
+                      const next: AuthMessage[] = [...prev, assistantMsg];
+                      // Persist updated messages
+                      if (user) {
+                        updateSessionMessages(user.uid, next as unknown as Message[]).catch(() => {});
+                      }
+                      return next;
+                    });
+                    setCurrentStreamContent('');
+                  }
+                  setIsStreaming(false);
+                  break;
+
+                case 'error':
+                  console.error('Stream error:', data.error);
+                  setIsStreaming(false);
+                  break;
+
+                case 'tool_result':
+                  if (data.tool === 'searchPackages' && data.result?.packages) {
+                    setToolPackages(data.result.packages);
+                    // Auto-select first package if none selected
+                    if (selectedServiceIds.length === 0 && data.result.packages.length > 0) {
+                      const firstPackageId = data.result.packages[0].id;
+                      setSelectedServiceIds([firstPackageId]);
+                      if (user) {
+                        updateSelectedServices(user.uid, [firstPackageId]).catch(() => {});
+                      }
+                    }
+                  }
+                  if (data.tool === 'showContactForm' && data.result?.show) {
+                    setShowContactFormUI(true);
+                  }
+                  if (data.tool === 'getRequestStatus' && data.result?.requests) {
+                    setRequestStatuses(data.result.requests);
+                  }
+                  break;
+              }
+            } catch (parseError) {
+              console.error('Error parsing SSE data:', parseError);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error sending message:', error);
+      setAuthMessages(prev => [...prev, {
+        id: `${Date.now()}-error`,
+        role: 'assistant',
+        content: 'Sorry, there was an error processing your message. Please try again.',
+        timestamp: new Date(),
+      }]);
+      setIsStreaming(false);
+      setCurrentStreamContent('');
+    }
+  }, [user, threadId, selectedServiceIds]);
+
+  // Initialize authenticated user chat with initial query when no history exists
+  useEffect(() => {
+    if (user && !authInitializedRef.current && initialQuery) {
+      authInitializedRef.current = true;
+
+      // Add user's initial query
+      const userMsg: AuthMessage = {
+        id: `${Date.now()}-user`,
+        role: 'user',
+        content: initialQuery,
+        timestamp: new Date(),
+      };
+      setAuthMessages([userMsg]);
+      // Persist user message
+      updateSessionMessages(user.uid, [userMsg as unknown as Message]).catch(() => {});
+
+      // Send initial query to OpenAI
+      sendMessageToAssistant(initialQuery);
+    }
+  }, [user, initialQuery, sendMessageToAssistant]);
 
   // Initialize anonymous user chat with mocked Q&A (only once)
   useEffect(() => {
@@ -87,21 +298,40 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
   };
 
   const handleSendMessage = () => {
-    if (!input.trim()) return;
+    if (!input.trim() || isStreaming) return;
 
     const messageContent = input.trim();
     setInput('');
 
-    // Anonymous user - mocked response
-    addMessage({ role: 'user', content: messageContent });
-
-    setTimeout(() => {
-      addMessage({
-        role: 'assistant',
-        content:
-          "Thanks for your message! For now, I'm showing you mocked responses. Sign up to get real AI-powered recommendations!",
+    if (user) {
+      // Authenticated user - send to OpenAI Assistants API
+      const userMsg: AuthMessage = {
+        id: `${Date.now()}-user`,
+        role: 'user',
+        content: messageContent,
+        timestamp: new Date(),
+      };
+      setAuthMessages((prev) => {
+        const next = [...prev, userMsg];
+        // Persist updated messages
+        updateSessionMessages(user.uid, next as unknown as Message[]).catch(() => {});
+        return next;
       });
-    }, 500);
+
+      // Send to assistant
+      sendMessageToAssistant(messageContent);
+    } else {
+      // Anonymous user - mocked response
+      addMessage({ role: 'user', content: messageContent });
+
+      setTimeout(() => {
+        addMessage({
+          role: 'assistant',
+          content:
+            "Thanks for your message! For now, I'm showing you mocked responses. Sign up to get real AI-powered recommendations!",
+        });
+      }, 500);
+    }
   };
 
   // Show loading state while checking auth
@@ -113,9 +343,177 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     );
   }
 
-  // Authenticated user experience - use dedicated component
+  // Authenticated user experience - clean chat interface
   if (user) {
-    return <AuthenticatedChat initialQuery={initialQuery} />;
+    return (
+      <div className="flex h-full flex-col">
+        {/* Messages Area */}
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          <div className="mx-auto max-w-3xl space-y-6">
+            {authMessages.map((message) => (
+              <MessageBubble key={message.id} message={message} />
+            ))}
+
+            {/* Show streaming message */}
+            {isStreaming && currentStreamContent && (
+              <MessageBubble
+                key="streaming"
+                message={{
+                  id: 'streaming',
+                  role: 'assistant',
+                  content: currentStreamContent,
+                  timestamp: new Date(),
+                }}
+              />
+            )}
+
+            {/* Tool: searchPackages → render package cards */}
+            {toolPackages.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {toolPackages.map((pkg) => (
+                  <PackageCard
+                    key={pkg.id}
+                    package={{ ...pkg, cost: '—' }}
+                    selected={selectedServiceIds.includes(pkg.id)}
+                    onToggle={async () => {
+                      const next = selectedServiceIds.includes(pkg.id)
+                        ? selectedServiceIds.filter((id) => id !== pkg.id)
+                        : [...selectedServiceIds, pkg.id];
+                      setSelectedServiceIds(next);
+                      if (user) {
+                        await updateSelectedServices(user.uid, next).catch(() => {});
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Tool: showContactForm → render basic form (placeholder) */}
+            {showContactFormUI && (
+              <div className="rounded-lg border border-border p-4">
+                <div className="mb-2 font-semibold">Request a Quote</div>
+                <div className="grid gap-2">
+                  <Input placeholder="Your name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+                  <Input placeholder="Email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+                  <Input placeholder="Phone (optional)" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+                  <Input placeholder="Message" value={contactMsg} onChange={(e) => setContactMsg(e.target.value)} />
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={async () => {
+                        if (!user || !contactEmail) {
+                          setSubmitResult('Please provide an email address');
+                          return;
+                        }
+                        if (selectedServiceIds.length === 0) {
+                          setSubmitResult('Please select at least one service package');
+                          return;
+                        }
+                        setSubmitBusy(true);
+                        setSubmitResult(null);
+                        try {
+                          const res = await fetch('/api/requests', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              userId: user.uid,
+                              serviceIds: selectedServiceIds,
+                              contact: { name: contactName, email: contactEmail, phone: contactPhone },
+                              message: contactMsg,
+                            }),
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            setSubmitResult(`✅ Request submitted successfully! ID: ${data.id}`);
+                            setContactMsg('');
+                            setContactPhone('');
+                            setShowContactFormUI(false);
+                          } else {
+                            const errorData = await res.json().catch(() => ({ error: 'Unknown error' }));
+                            setSubmitResult(`Failed: ${errorData.error || 'Please try again'}`);
+                          }
+                        } catch (error) {
+                          console.error('Submit error:', error);
+                          setSubmitResult('Failed to submit. Please check your connection and try again.');
+                        } finally {
+                          setSubmitBusy(false);
+                        }
+                      }}
+                      disabled={submitBusy}
+                    >
+                      {submitBusy ? 'Submitting...' : 'Submit'}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setShowContactFormUI(false)}>Close</Button>
+                  </div>
+                  {submitResult && (
+                    <div className={`text-sm mt-2 ${
+                      submitResult.startsWith('✅') 
+                        ? 'text-green-600 dark:text-green-400' 
+                        : 'text-red-600 dark:text-red-400'
+                    }`}>
+                      {submitResult}
+                    </div>
+                  )}
+                  {selectedServiceIds.length === 0 && toolPackages.length > 0 && (
+                    <div className="text-xs text-muted-foreground mt-2">
+                      💡 Select service packages above to include them in your request
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tool: getRequestStatus → render list */}
+            {requestStatuses.length > 0 && (
+              <div className="rounded-lg border border-border p-4">
+                <div className="mb-2 font-semibold">Your recent requests</div>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  {requestStatuses.map((r) => (
+                    <li key={r.id} className="flex items-center justify-between">
+                      <span className="truncate">{r.id}</span>
+                      <span className="ml-4 rounded bg-muted px-2 py-0.5 text-foreground">{r.status}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Show loading indicator when streaming starts */}
+            {isStreaming && !currentStreamContent && (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Thinking...</span>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+        </div>
+
+        {/* Input Area */}
+        <div className="border-t border-border bg-background px-6 py-4">
+          <div className="mx-auto max-w-3xl">
+            <div className="flex gap-2">
+              <Input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !isStreaming && handleSendMessage()}
+                placeholder={isStreaming ? "Waiting for response..." : "Ask me anything about finding the right services..."}
+                className="flex-1"
+                disabled={isStreaming}
+              />
+              <Button
+                onClick={handleSendMessage}
+                size="icon"
+                disabled={!input.trim() || isStreaming}
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // Anonymous user experience - mocked Q&A flow
