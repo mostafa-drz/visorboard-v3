@@ -1,8 +1,7 @@
 'use client';
 
-import { useChat } from 'ai/react';
+import { useChat, type UIMessage } from '@ai-sdk/react';
 import { useEffect, useRef, useState } from 'react';
-import type { Message as AIMessage } from 'ai';
 import { useAuth } from '@/lib/firebase/auth-context';
 import { getUserSession, updateSessionMessages, updateSelectedServices } from '@/lib/firebase/sessions';
 import type { Message } from '@/lib/types/chat';
@@ -19,7 +18,7 @@ interface AuthenticatedChatProps {
 export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
   const { user, userProfile } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [initialMessages, setInitialMessages] = useState<AIMessage[]>([]);
+  const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Tool UI state
@@ -42,21 +41,21 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
       try {
         const session = await getUserSession(user.uid);
         if (session && session.messages.length > 0) {
-          // Convert to AI SDK format
-          const aiMessages: AIMessage[] = session.messages.map((msg: Message) => ({
+          // Convert to AI SDK 5 format - UIMessage requires parts array
+          const aiMessages = session.messages.map((msg: Message) => ({
             id: msg.id,
-            role: msg.role,
-            content: msg.content,
-          }));
+            role: msg.role as 'user' | 'assistant',
+            parts: [{ type: 'text' as const, text: msg.content }],
+          })) as UIMessage[];
           setInitialMessages(aiMessages);
           setSelectedServiceIds(session.selected_service_ids || []);
         } else if (initialQuery) {
           // No existing session, start with initial query
           setInitialMessages([{
             id: `${Date.now()}-user`,
-            role: 'user',
-            content: initialQuery,
-          }]);
+            role: 'user' as const,
+            parts: [{ type: 'text' as const, text: initialQuery }],
+          }] as UIMessage[]);
         }
       } catch (error) {
         console.error('Error loading session:', error);
@@ -64,9 +63,9 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
         if (initialQuery) {
           setInitialMessages([{
             id: `${Date.now()}-user`,
-            role: 'user',
-            content: initialQuery,
-          }]);
+            role: 'user' as const,
+            parts: [{ type: 'text' as const, text: initialQuery }],
+          }] as UIMessage[]);
         }
       } finally {
         setIsInitialized(true);
@@ -84,30 +83,28 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
     }
   }, [userProfile, contactEmail]);
 
-  // Use the Vercel AI SDK's useChat hook
+  // Use the Vercel AI SDK 5's useChat hook
   const {
     messages,
-    input,
-    setInput,
-    handleSubmit,
-    isLoading,
+    sendMessage,
+    status,
     error,
-    data,
+    stop,
   } = useChat({
     api: '/api/chat',
     body: {
       userId: user?.uid,
     },
     initialMessages,
-    onFinish: async (message) => {
+    onFinish: async ({ message }) => {
       console.log('[AuthenticatedChat] Message finished:', message);
 
       // Save messages to Firestore
-      if (user) {
+      if (user && messages.length > 0) {
         const firestoreMessages: Message[] = messages.map(m => ({
           id: m.id,
           role: m.role as 'user' | 'assistant',
-          content: m.content,
+          content: m.parts[0]?.text || '',
           timestamp: new Date(),
         }));
         await updateSessionMessages(user.uid, firestoreMessages).catch(console.error);
@@ -117,6 +114,9 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
       console.error('[AuthenticatedChat] Error:', error);
     },
   });
+
+  // Local input state
+  const [input, setInput] = useState('');
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -158,7 +158,7 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
               message={{
                 id: message.id,
                 role: message.role as 'user' | 'assistant',
-                content: message.content,
+                content: message.parts[0]?.text || '',
                 timestamp: new Date(),
               }}
             />
@@ -271,7 +271,7 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
           )}
 
           {/* Show loading indicator */}
-          {isLoading && (
+          {status === 'streaming' && (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               <span>Thinking...</span>
@@ -292,18 +292,24 @@ export function AuthenticatedChat({ initialQuery }: AuthenticatedChatProps) {
       {/* Input Area */}
       <div className="border-t border-border bg-background px-6 py-4">
         <div className="mx-auto max-w-3xl">
-          <form onSubmit={handleSubmit} className="flex gap-2">
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            if (input.trim() && status !== 'streaming') {
+              sendMessage({ content: input });
+              setInput('');
+            }
+          }} className="flex gap-2">
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={isLoading ? "Waiting for response..." : "Ask me anything about finding the right services..."}
+              placeholder={status === 'streaming' ? "Waiting for response..." : "Ask me anything about finding the right services..."}
               className="flex-1"
-              disabled={isLoading}
+              disabled={status === 'streaming'}
             />
             <Button
               type="submit"
               size="icon"
-              disabled={!input.trim() || isLoading}
+              disabled={!input.trim() || status === 'streaming'}
             >
               <Send className="h-4 w-4" />
             </Button>

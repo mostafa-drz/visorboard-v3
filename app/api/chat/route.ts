@@ -111,7 +111,7 @@ When users express interest in services:
 Be conversational, helpful, and professional.`,
 
       tools: toolsWithContext,
-      maxSteps: 5, // Allow multi-step reasoning with tools
+      // maxSteps: 5, // TODO: Re-enable multi-step after fixing AI SDK 5 compatibility
 
       temperature: 0.7,
 
@@ -149,8 +149,8 @@ Be conversational, helpful, and professional.`,
       },
     });
 
-    // Return streaming response using toDataStreamResponse
-    return result.toDataStreamResponse({
+    // Return streaming response using toTextStreamResponse
+    return result.toTextStreamResponse({
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache, no-transform',
