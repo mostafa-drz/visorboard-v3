@@ -12,7 +12,7 @@ import { VECTOR_STORE_ID } from '@/lib/ai/openai';
  */
 export const searchPackages = tool({
   description: 'Search for service packages based on user needs and preferences. Use this when the user asks about services, packages, or solutions. Returns structured package data to display as cards.',
-  parameters: z.object({
+  inputSchema: z.object({
     query: z.string().describe('The search query describing what the user is looking for'),
     category: z.string().optional().describe('Optional category filter (e.g., "freelance-fractional", "ai-assistants", "tool-implementation")'),
   }),
@@ -98,7 +98,7 @@ export const searchPackages = tool({
  */
 export const showContactForm = tool({
   description: 'Show the contact form when the user wants to request a quote, get in touch, or submit a request for services. Use this after showing package recommendations.',
-  parameters: z.object({
+  inputSchema: z.object({
     preSelectedPackages: z.array(z.string()).optional().describe('Package IDs to pre-select in the form'),
   }),
   execute: async ({ preSelectedPackages }) => {
@@ -117,10 +117,10 @@ export const showContactForm = tool({
  */
 export const getRequestStatus = tool({
   description: 'Get the status of quotation requests for the current user. Use this when the user asks about their previous requests or quote status.',
-  parameters: z.object({
+  inputSchema: z.object({
     requestId: z.string().optional().describe('Specific request ID to check. If not provided, returns all recent requests.'),
   }),
-  execute: async ({ requestId }, { toolCallId, messages }) => {
+  execute: async ({ requestId }) => {
     try {
       // Extract userId from the request context (will be injected by API route)
       // For now, we'll handle this in the API route wrapper
@@ -145,10 +145,10 @@ export const getRequestStatus = tool({
  */
 export const createQuotationRequest = tool({
   description: 'Create a quotation request for selected services. Use this when the user provides their contact information and confirms they want to request a quote.',
-  parameters: z.object({
+  inputSchema: z.object({
     serviceIds: z.array(z.string()).describe('Array of selected service/package IDs'),
     contactName: z.string().describe('User full name'),
-    contactEmail: z.string().email().describe('User email address'),
+    contactEmail: z.string().describe('User email address'),
     contactPhone: z.string().optional().describe('User phone number (optional)'),
     message: z.string().optional().describe('Additional message or requirements from the user'),
   }),
