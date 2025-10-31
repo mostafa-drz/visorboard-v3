@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { streamText } from 'ai';
+import { streamText, stepCountIs } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import {
   searchPackages,
@@ -9,7 +9,7 @@ import {
   executeGetRequestStatus,
   executeCreateQuotationRequest,
 } from '@/lib/ai/tools';
-import { updateSessionMessages } from '@/lib/firebase/sessions';
+import { updateSessionMessagesAdmin } from '@/lib/firebase/sessions-admin';
 import type { Message } from '@/lib/types/chat';
 
 export const runtime = 'nodejs';
@@ -111,7 +111,7 @@ When users express interest in services:
 Be conversational, helpful, and professional.`,
 
       tools: toolsWithContext,
-      // maxSteps: 5, // TODO: Re-enable multi-step after fixing AI SDK 5 compatibility
+      stopWhen: stepCountIs(5), // Allow AI to call tools and then synthesize response
 
       temperature: 0.7,
 
@@ -140,7 +140,7 @@ Be conversational, helpful, and professional.`,
             };
 
             const updatedMessages = [...messages, assistantMessage];
-            await updateSessionMessages(userId, updatedMessages);
+            await updateSessionMessagesAdmin(userId, updatedMessages);
             console.log('[Chat API] Saved assistant message to Firestore');
           } catch (saveError) {
             console.error('[Chat API] Failed to save message:', saveError);
