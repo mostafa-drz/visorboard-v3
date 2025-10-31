@@ -1,0 +1,423 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/lib/firebase/auth-context';
+import { useAnonymousChat } from '@/hooks/useAnonymousChat';
+import { mockQuestions, mockPackages } from '@/lib/mock-data';
+import { MessageBubble } from './MessageBubble';
+import { QuickReplyButtons } from './QuickReplyButtons';
+import { PackageCard } from './PackageCard';
+import { SignupGate } from '../anonymous/SignupGate';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Send, Loader2 } from 'lucide-react';
+
+interface ChatInterfaceProps {
+  initialQuery: string;
+}
+
+interface AuthMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: Date;
+}
+
+export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
+  const { user, loading: authLoading } = useAuth();
+  const { state, addMessage, setStep, setAnswer, togglePackage } = useAnonymousChat();
+  const [input, setInput] = useState('');
+  const [showSignupGate, setShowSignupGate] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const initializedRef = useRef(false);
+
+  // Authenticated user state
+  const [authMessages, setAuthMessages] = useState<AuthMessage[]>([]);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [currentStreamContent, setCurrentStreamContent] = useState('');
+  const authInitializedRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [state.messages, authMessages]);
+
+  // Initialize authenticated user chat
+  useEffect(() => {
+    if (user && !authInitializedRef.current && initialQuery) {
+      authInitializedRef.current = true;
+
+      // Add user's initial query
+      const userMsg: AuthMessage = {
+        id: `${Date.now()}-user`,
+        role: 'user',
+        content: initialQuery,
+        timestamp: new Date(),
+      };
+      setAuthMessages([userMsg]);
+
+      // Send initial query to OpenAI
+      sendMessageToAssistant(initialQuery);
+    }
+  }, [user, initialQuery]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  // Send message to OpenAI Assistants API
+  const sendMessageToAssistant = async (message: string) => {
+    if (!user) return;
+
+    setIsStreaming(true);
+    setCurrentStreamContent('');
+
+    // Create new AbortController for this request
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          threadId,
+          message,
+          userId: user.uid,
+        }),
+        signal: abortControllerRef.current.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get response from assistant');
+      }
+
+      if (!response.body) {
+        throw new Error('No response body');
+      }
+
+      // Handle SSE stream
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let assistantMessageId = `${Date.now()}-assistant`;
+
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+
+              switch (data.type) {
+                case 'thread_id':
+                  setThreadId(data.threadId);
+                  // Save thread ID to Firestore
+                  if (data.threadId && !threadId) {
+                    await fetch('/api/users/session', {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        userId: user.uid,
+                        threadId: data.threadId,
+                      }),
+                    });
+                  }
+                  break;
+
+                case 'text_delta':
+                  setCurrentStreamContent(prev => prev + data.content);
+                  break;
+
+                case 'done':
+                  // Finalize the assistant message
+                  if (currentStreamContent) {
+                    setAuthMessages(prev => [...prev, {
+                      id: assistantMessageId,
+                      role: 'assistant',
+                      content: currentStreamContent,
+                      timestamp: new Date(),
+                    }]);
+                    setCurrentStreamContent('');
+                  }
+                  setIsStreaming(false);
+                  break;
+
+                case 'error':
+                  console.error('Stream error:', data.error);
+                  setIsStreaming(false);
+                  break;
+
+                case 'tool_result':
+                  // Handle tool results (e.g., render package cards)
+                  console.log('Tool result:', data.tool, data.result);
+                  break;
+              }
+            } catch (parseError) {
+              console.error('Error parsing SSE data:', parseError);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.log('Request aborted');
+      } else {
+        console.error('Error sending message:', error);
+        setAuthMessages(prev => [...prev, {
+          id: `${Date.now()}-error`,
+          role: 'assistant',
+          content: 'Sorry, there was an error processing your message. Please try again.',
+          timestamp: new Date(),
+        }]);
+      }
+      setIsStreaming(false);
+      setCurrentStreamContent('');
+    }
+  };
+
+  // Initialize anonymous user chat with mocked Q&A (only once)
+  useEffect(() => {
+    if (!user && !authLoading && !initializedRef.current && state.messages.length === 0 && initialQuery) {
+      initializedRef.current = true;
+
+      addMessage({ role: 'user', content: initialQuery });
+
+      // Add first question after a short delay
+      setTimeout(() => {
+        addMessage({ role: 'assistant', content: mockQuestions.q1.text });
+        setStep('q1');
+      }, 500);
+    }
+  }, [user, authLoading, initialQuery, state.messages.length, addMessage, setStep]);
+
+  const handleQuickReply = (questionId: 'q1' | 'q2' | 'q3', value: string, label: string) => {
+    // Add user's answer
+    addMessage({ role: 'user', content: label });
+    setAnswer(questionId, value);
+
+    // Determine next step
+    if (questionId === 'q1') {
+      setTimeout(() => {
+        addMessage({ role: 'assistant', content: mockQuestions.q2.text });
+        setStep('q2');
+      }, 500);
+    } else if (questionId === 'q2') {
+      setTimeout(() => {
+        addMessage({ role: 'assistant', content: mockQuestions.q3.text });
+        setStep('q3');
+      }, 500);
+    } else if (questionId === 'q3') {
+      setTimeout(() => {
+        addMessage({
+          role: 'assistant',
+          content: "Thanks for sharing! Given this, I'd recommend the following packages to get started:",
+        });
+        setStep('packages');
+      }, 500);
+    }
+  };
+
+  const handlePackageToggle = (packageId: string) => {
+    if (state.selectedPackages.length === 0) {
+      // First selection triggers signup gate
+      togglePackage(packageId);
+      setShowSignupGate(true);
+    } else {
+      // Already have selections, just toggle
+      togglePackage(packageId);
+    }
+  };
+
+  const handleSendMessage = () => {
+    if (!input.trim() || isStreaming) return;
+
+    const messageContent = input.trim();
+    setInput('');
+
+    if (user) {
+      // Authenticated user - send to OpenAI Assistants API
+      const userMsg: AuthMessage = {
+        id: `${Date.now()}-user`,
+        role: 'user',
+        content: messageContent,
+        timestamp: new Date(),
+      };
+      setAuthMessages((prev) => [...prev, userMsg]);
+
+      // Send to assistant
+      sendMessageToAssistant(messageContent);
+    } else {
+      // Anonymous user - mocked response
+      addMessage({ role: 'user', content: messageContent });
+
+      setTimeout(() => {
+        addMessage({
+          role: 'assistant',
+          content:
+            "Thanks for your message! For now, I'm showing you mocked responses. Sign up to get real AI-powered recommendations!",
+        });
+      }, 500);
+    }
+  };
+
+  // Show loading state while checking auth
+  if (authLoading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // Authenticated user experience - clean chat interface
+  if (user) {
+    return (
+      <div className="flex h-full flex-col">
+        {/* Messages Area */}
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          <div className="mx-auto max-w-3xl space-y-6">
+            {authMessages.map((message) => (
+              <MessageBubble key={message.id} message={message} />
+            ))}
+
+            {/* Show streaming message */}
+            {isStreaming && currentStreamContent && (
+              <MessageBubble
+                key="streaming"
+                message={{
+                  id: 'streaming',
+                  role: 'assistant',
+                  content: currentStreamContent,
+                  timestamp: new Date(),
+                }}
+              />
+            )}
+
+            {/* Show loading indicator when streaming starts */}
+            {isStreaming && !currentStreamContent && (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Thinking...</span>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+        </div>
+
+        {/* Input Area */}
+        <div className="border-t border-border bg-background px-6 py-4">
+          <div className="mx-auto max-w-3xl">
+            <div className="flex gap-2">
+              <Input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !isStreaming && handleSendMessage()}
+                placeholder={isStreaming ? "Waiting for response..." : "Ask me anything about finding the right services..."}
+                className="flex-1"
+                disabled={isStreaming}
+              />
+              <Button
+                onClick={handleSendMessage}
+                size="icon"
+                disabled={!input.trim() || isStreaming}
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Anonymous user experience - mocked Q&A flow
+  return (
+    <div className="flex h-full flex-col">
+      {/* Messages Area */}
+      <div className="flex-1 overflow-y-auto px-6 py-8">
+        <div className="mx-auto max-w-3xl space-y-6">
+          {state.messages.map((message) => (
+            <MessageBubble key={message.id} message={message} />
+          ))}
+
+          {/* Quick Reply Buttons */}
+          {state.currentStep === 'q1' && (
+            <QuickReplyButtons
+              options={mockQuestions.q1.options}
+              onSelect={(value, label) => handleQuickReply('q1', value, label)}
+            />
+          )}
+          {state.currentStep === 'q2' && (
+            <QuickReplyButtons
+              options={mockQuestions.q2.options}
+              onSelect={(value, label) => handleQuickReply('q2', value, label)}
+            />
+          )}
+          {state.currentStep === 'q3' && (
+            <QuickReplyButtons
+              options={mockQuestions.q3.options}
+              onSelect={(value, label) => handleQuickReply('q3', value, label)}
+            />
+          )}
+
+          {/* Package Cards */}
+          {state.currentStep === 'packages' && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {mockPackages.map((pkg) => (
+                <PackageCard
+                  key={pkg.id}
+                  package={pkg}
+                  selected={state.selectedPackages.includes(pkg.id)}
+                  onToggle={() => handlePackageToggle(pkg.id)}
+                />
+              ))}
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
+
+      {/* Input Area */}
+      <div className="border-t border-border bg-background px-6 py-4">
+        <div className="mx-auto max-w-3xl">
+          <div className="flex gap-2">
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+              placeholder="Send a message..."
+              className="flex-1"
+            />
+            <Button onClick={handleSendMessage} size="icon" disabled={!input.trim()}>
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Signup Gate Modal */}
+      <SignupGate open={showSignupGate} onOpenChange={setShowSignupGate} />
+    </div>
+  );
+}
