@@ -93,9 +93,12 @@ export async function POST(req: NextRequest) {
                         const args = JSON.parse(toolCall.function.arguments);
                         console.log(`[TOOL EXEC] Executing ${toolCall.function.name} with args:`, args);
 
+                        // Normalize function name (handle both camelCase and snake_case)
+                        const funcName = toolCall.function.name;
                         let output;
-                        switch (toolCall.function.name) {
+                        switch (funcName) {
                           case 'searchPackages':
+                          case 'search_packages':
                             output = await searchPackages(args);
                             // Send tool result to frontend for rendering
                             controller.enqueue(
@@ -106,6 +109,7 @@ export async function POST(req: NextRequest) {
                             break;
 
                           case 'showContactForm':
+                          case 'show_contact_form':
                             output = await showContactForm();
                             controller.enqueue(
                               encoder.encode(
@@ -115,7 +119,10 @@ export async function POST(req: NextRequest) {
                             break;
 
                           case 'getRequestStatus':
-                            output = await getRequestStatus({ ...args, userId });
+                          case 'get_request_status':
+                            // Normalize parameter names
+                            const requestId = args.requestId || args.request_id;
+                            output = await getRequestStatus({ userId, requestId });
                             controller.enqueue(
                               encoder.encode(
                                 `data: ${JSON.stringify({ type: 'tool_result', tool: 'getRequestStatus', result: output })}\n\n`
@@ -123,9 +130,23 @@ export async function POST(req: NextRequest) {
                             );
                             break;
 
-                          case 'createQuotationRequest': {
-                            const payload = { ...args, userId } as {
-                              userId: string; serviceIds: string[]; contact: { name?: string; email: string; phone?: string }; message?: string;
+                          case 'createQuotationRequest':
+                          case 'create_quotation_request': {
+                            // Normalize parameter names (handle both camelCase and snake_case)
+                            const serviceIds = (args.serviceIds || args.service_ids || []) as string[];
+                            // Handle contact object or flat parameters
+                            const contactObj = args.contact || {};
+                            const message = (args.message || '') as string;
+                            
+                            const payload = {
+                              userId,
+                              serviceIds,
+                              contact: {
+                                name: contactObj.name || args.contact_name || '',
+                                email: contactObj.email || args.contact_email || '',
+                                phone: contactObj.phone || args.contact_phone || '',
+                              },
+                              message,
                             };
                             output = await createQuotationRequest(payload);
                             controller.enqueue(
