@@ -18,58 +18,96 @@ export const searchPackages = tool({
   }),
   execute: async ({ query, category }) => {
     try {
-      console.log('searchPackages called with:', { query, category });
+      console.log('[searchPackages] RAG Query:', { query, category, vectorStoreId: VECTOR_STORE_ID });
 
-      // Use OpenAI Vector Store to search for relevant packages
+      // Use OpenAI Vector Store for RAG-powered search
       if (VECTOR_STORE_ID) {
         try {
-          // Create a thread for vector search
+          // Create a temporary thread for vector search
           const thread = await openaiClient.beta.threads.create();
 
-          // Add user query to thread
+          // Construct search query
+          const searchQuery = category
+            ? `Find service packages in the "${category}" category that match: ${query}. Return a structured list with: package name, description, category, and pricing/tier information.`
+            : `Find service packages that match: ${query}. Return a structured list with: package name, description, category, and pricing/tier information.`;
+
+          // Add query message
           await openaiClient.beta.threads.messages.create(thread.id, {
             role: 'user',
-            content: `Find service packages matching: ${query}${category ? ` in category: ${category}` : ''}`,
+            content: searchQuery,
           });
 
-          // Run with file_search enabled
-          const run = await openaiClient.beta.threads.runs.createAndPoll(thread.id, {
-            assistant_id: process.env.OPENAI_ASSISTANT_ID!,
-            instructions: 'Extract and return relevant service packages from the knowledge base. Include package name, description, category, and any pricing information available.',
+          // Create a temporary assistant with file_search enabled
+          const assistant = await openaiClient.beta.assistants.create({
+            model: 'gpt-4o-mini',
+            instructions: 'You are a service package search assistant. Extract relevant service packages from the knowledge base and return them in a clear, structured format. Include: name, description, category, and price/tier if available.',
+            tools: [{ type: 'file_search' }],
+            tool_resources: {
+              file_search: {
+                vector_store_ids: [VECTOR_STORE_ID],
+              },
+            },
           });
+
+          console.log('[searchPackages] Created assistant:', assistant.id);
+
+          // Run the assistant with vector search
+          const run = await openaiClient.beta.threads.runs.createAndPoll(thread.id, {
+            assistant_id: assistant.id,
+          });
+
+          console.log('[searchPackages] Run status:', run.status);
 
           if (run.status === 'completed') {
+            // Retrieve assistant's response
             const messages = await openaiClient.beta.threads.messages.list(thread.id);
             const assistantMessage = messages.data.find(m => m.role === 'assistant');
 
             if (assistantMessage?.content[0]?.type === 'text') {
-              // Parse the assistant's response to extract package data
-              // For now, return structured mock data - in production, parse the LLM response
-              console.log('Vector search result:', assistantMessage.content[0].text.value);
+              const responseText = assistantMessage.content[0].text.value;
+              console.log('[searchPackages] Vector Store response:', responseText);
+
+              // Parse the LLM response to extract structured packages
+              // The LLM should return packages in a structured format
+              const packages = parsePackagesFromResponse(responseText, category);
+
+              // Clean up: delete temporary assistant
+              await openaiClient.beta.assistants.delete(assistant.id);
+
+              if (packages.length > 0) {
+                console.log('[searchPackages] Found', packages.length, 'packages via RAG');
+                return { packages };
+              }
             }
           }
+
+          // Clean up assistant even if run failed
+          await openaiClient.beta.assistants.delete(assistant.id).catch(console.error);
+
         } catch (vectorError) {
-          console.error('Vector search error:', vectorError);
+          console.error('[searchPackages] Vector Store error:', vectorError);
         }
+      } else {
+        console.warn('[searchPackages] OPENAI_VECTOR_STORE_ID not configured');
       }
 
-      // TODO: Replace with actual parsing of Vector Store results
-      // For now, return mock data based on category or query keywords
-      const mockPackages = [
+      // Fallback: Return sample packages if Vector Store is not available or query fails
+      console.log('[searchPackages] Using fallback sample data');
+      const samplePackages = [
         {
-          id: 'pkg-1',
+          id: 'sample-1',
           name: 'AI-Powered Customer Support Assistant',
           description: 'Automated customer support using AI to handle common queries and escalate complex issues',
           category: 'ai-assistants',
         },
         {
-          id: 'pkg-2',
+          id: 'sample-2',
           name: 'Fractional CTO Services',
           description: 'Part-time technical leadership to guide your technology strategy and development team',
           category: 'freelance-fractional',
         },
         {
-          id: 'pkg-3',
+          id: 'sample-3',
           name: 'Custom Analytics Dashboard',
           description: 'Build and deploy custom analytics dashboards tailored to your business metrics',
           category: 'tool-implementation',
@@ -78,18 +116,106 @@ export const searchPackages = tool({
 
       // Filter by category if provided
       const filtered = category
-        ? mockPackages.filter(pkg => pkg.category === category)
-        : mockPackages;
+        ? samplePackages.filter(pkg => pkg.category === category)
+        : samplePackages;
 
       return {
-        packages: filtered.length > 0 ? filtered : mockPackages.slice(0, 2),
+        packages: filtered.length > 0 ? filtered : samplePackages.slice(0, 2),
       };
     } catch (error) {
-      console.error('Error in searchPackages:', error);
+      console.error('[searchPackages] Error:', error);
       return { packages: [] };
     }
   },
 });
+
+/**
+ * Parse packages from LLM response text
+ * Attempts to extract structured package information
+ */
+function parsePackagesFromResponse(responseText: string, categoryFilter?: string): Array<{
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+}> {
+  const packages: Array<{ id: string; name: string; description: string; category: string }> = [];
+
+  try {
+    // Try to extract structured data from the response
+    // Look for common patterns like:
+    // 1. Package Name: ... Description: ... Category: ...
+    // 2. Numbered lists
+    // 3. Bullet points with package info
+
+    // Simple pattern matching (can be improved with more sophisticated parsing)
+    const lines = responseText.split('\n');
+    let currentPackage: any = null;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      // Look for package names (often start with numbers, bullets, or bold markers)
+      const nameMatch = trimmed.match(/^(?:\d+\.|[-*]|\*\*)\s*(.+?)(?:\*\*)?(?:\s*[-:]\s*(.+))?$/);
+
+      if (nameMatch) {
+        if (currentPackage && currentPackage.name) {
+          packages.push({
+            id: `pkg-${Date.now()}-${packages.length}`,
+            name: currentPackage.name,
+            description: currentPackage.description || currentPackage.name,
+            category: currentPackage.category || categoryFilter || 'general',
+          });
+        }
+
+        currentPackage = {
+          name: nameMatch[1].trim(),
+          description: nameMatch[2]?.trim() || '',
+          category: categoryFilter || detectCategory(nameMatch[1]),
+        };
+      } else if (currentPackage && trimmed.length > 20) {
+        // Continuation of description
+        currentPackage.description += (currentPackage.description ? ' ' : '') + trimmed;
+      }
+    }
+
+    // Add last package
+    if (currentPackage && currentPackage.name) {
+      packages.push({
+        id: `pkg-${Date.now()}-${packages.length}`,
+        name: currentPackage.name,
+        description: currentPackage.description || currentPackage.name,
+        category: currentPackage.category || categoryFilter || 'general',
+      });
+    }
+
+    console.log('[parsePackagesFromResponse] Parsed', packages.length, 'packages');
+  } catch (parseError) {
+    console.error('[parsePackagesFromResponse] Parse error:', parseError);
+  }
+
+  return packages;
+}
+
+/**
+ * Detect category from package name
+ */
+function detectCategory(name: string): string {
+  const lower = name.toLowerCase();
+
+  if (lower.includes('ai') || lower.includes('assistant') || lower.includes('bot') || lower.includes('automation')) {
+    return 'ai-assistants';
+  }
+  if (lower.includes('fractional') || lower.includes('freelance') || lower.includes('cto') || lower.includes('consultant')) {
+    return 'freelance-fractional';
+  }
+  if (lower.includes('dashboard') || lower.includes('tool') || lower.includes('implementation') || lower.includes('integration')) {
+    return 'tool-implementation';
+  }
+
+  return 'general';
+}
 
 /**
  * Tool: showContactForm
