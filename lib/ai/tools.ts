@@ -365,13 +365,17 @@ export async function executeCreateQuotationRequest(
   }
 ) {
   try {
+    console.log('[executeCreateQuotationRequest] Starting with:', { userId, params });
+
     const { serviceIds, contactName, contactEmail, contactPhone, message } = params;
 
     if (!userId || !Array.isArray(serviceIds) || serviceIds.length === 0 || !contactEmail) {
+      const errorMsg = `Missing required fields: userId=${!!userId}, serviceIds=${serviceIds?.length || 0}, contactEmail=${!!contactEmail}`;
+      console.error('[executeCreateQuotationRequest] Validation failed:', errorMsg);
       throw new Error('userId, serviceIds[], and contactEmail are required');
     }
 
-    const ref = await adminDb.collection('quotation_requests').add({
+    const docData = {
       user_id: userId,
       service_ids: serviceIds,
       contact_name: contactName,
@@ -381,12 +385,22 @@ export async function executeCreateQuotationRequest(
       status: 'pending',
       created_at: new Date(),
       updated_at: new Date(),
-    });
+    };
 
-    console.log('[executeCreateQuotationRequest] Successfully created:', ref.id);
+    console.log('[executeCreateQuotationRequest] Attempting to write to Firestore:', docData);
+
+    const ref = await adminDb.collection('quotation_requests').add(docData);
+
+    console.log('[executeCreateQuotationRequest] Successfully created document:', ref.id);
+    console.log('[executeCreateQuotationRequest] Document path: quotation_requests/' + ref.id);
+
     return { id: ref.id, status: 'pending' };
   } catch (error) {
-    console.error('Error in executeCreateQuotationRequest:', error);
+    console.error('[executeCreateQuotationRequest] Error:', error);
+    if (error instanceof Error) {
+      console.error('[executeCreateQuotationRequest] Error message:', error.message);
+      console.error('[executeCreateQuotationRequest] Error stack:', error.stack);
+    }
     throw new Error('Failed to create quotation request');
   }
 }

@@ -76,6 +76,13 @@ export async function POST(req: NextRequest) {
           message?: string;
         }) => {
           console.log('[createQuotationRequest] Executing with userId:', userId);
+          console.log('[createQuotationRequest] Parameters:', {
+            serviceIds,
+            contactName,
+            contactEmail,
+            contactPhone,
+            message,
+          });
           return await executeCreateQuotationRequest(userId, {
             serviceIds,
             contactName,
