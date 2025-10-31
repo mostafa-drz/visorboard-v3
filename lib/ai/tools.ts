@@ -66,7 +66,6 @@ export async function getRequestStatus(params: {
     // Query Firestore for quotation requests
     const quotationRequestsRef = adminDb.collection('quotation_requests');
 
-    let query;
     if (requestId) {
       // Get specific request
       const doc = await quotationRequestsRef.doc(requestId).get();

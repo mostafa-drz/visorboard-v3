@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/firebase/auth-context';
 import { getUserSession, updateSessionMessages } from '@/lib/firebase/sessions';
 import type { Message } from '@/lib/types/chat';
@@ -67,31 +67,8 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     loadSession();
   }, [user]);
 
-  // Initialize authenticated user chat with initial query when no history exists
-  useEffect(() => {
-    if (user && !authInitializedRef.current && initialQuery) {
-      authInitializedRef.current = true;
-
-      // Add user's initial query
-      const userMsg: AuthMessage = {
-        id: `${Date.now()}-user`,
-        role: 'user',
-        content: initialQuery,
-        timestamp: new Date(),
-      };
-      setAuthMessages([userMsg]);
-      // Persist user message
-      updateSessionMessages(user.uid, [userMsg as unknown as Message]).catch(() => {});
-
-      // Send initial query to OpenAI
-      sendMessageToAssistant(initialQuery);
-    }
-  }, [user, initialQuery]);
-
-  
-
   // Send message to OpenAI Assistants API
-  const sendMessageToAssistant = async (message: string) => {
+  const sendMessageToAssistant = useCallback(async (message: string) => {
     if (!user) return;
 
     setIsStreaming(true);
@@ -123,6 +100,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       const decoder = new TextDecoder();
       let buffer = '';
       const assistantMessageId = `${Date.now()}-assistant`;
+      let accumulatedContent = '';
 
       while (true) {
         const { done, value } = await reader.read();
@@ -155,17 +133,18 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                   break;
 
                 case 'text_delta':
-                  setCurrentStreamContent(prev => prev + data.content);
+                  accumulatedContent += data.content;
+                  setCurrentStreamContent(accumulatedContent);
                   break;
 
                 case 'done':
                   // Finalize the assistant message
-                  if (currentStreamContent) {
+                  if (accumulatedContent) {
                     setAuthMessages(prev => {
                       const assistantMsg: AuthMessage = {
                         id: assistantMessageId,
                         role: 'assistant',
-                        content: currentStreamContent,
+                        content: accumulatedContent,
                         timestamp: new Date(),
                       };
                       const next: AuthMessage[] = [...prev, assistantMsg];
@@ -207,7 +186,28 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       setIsStreaming(false);
       setCurrentStreamContent('');
     }
-  };
+  }, [user, threadId]);
+
+  // Initialize authenticated user chat with initial query when no history exists
+  useEffect(() => {
+    if (user && !authInitializedRef.current && initialQuery) {
+      authInitializedRef.current = true;
+
+      // Add user's initial query
+      const userMsg: AuthMessage = {
+        id: `${Date.now()}-user`,
+        role: 'user',
+        content: initialQuery,
+        timestamp: new Date(),
+      };
+      setAuthMessages([userMsg]);
+      // Persist user message
+      updateSessionMessages(user.uid, [userMsg as unknown as Message]).catch(() => {});
+
+      // Send initial query to OpenAI
+      sendMessageToAssistant(initialQuery);
+    }
+  }, [user, initialQuery, sendMessageToAssistant]);
 
   // Initialize anonymous user chat with mocked Q&A (only once)
   useEffect(() => {

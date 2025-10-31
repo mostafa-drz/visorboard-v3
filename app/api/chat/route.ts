@@ -7,6 +7,7 @@ export const maxDuration = 60; // 60 seconds max for streaming
 
 export async function POST(req: NextRequest) {
   try {
+    console.log('Chat API request received', req);
     const body = await req.json();
     const { threadId, message, userId } = body;
 
@@ -139,11 +140,10 @@ export async function POST(req: NextRequest) {
                   );
 
                   // Submit tool outputs back to the assistant
-                  await openai.beta.threads.runs.submitToolOutputs(
-                    thread.id,
-                    event.data.id,
-                    { tool_outputs: toolOutputs }
-                  );
+                  await openai.beta.threads.runs.submitToolOutputs(event.data.id, {
+                    thread_id: thread.id,
+                    tool_outputs: toolOutputs,
+                  });
                 }
               }
 
