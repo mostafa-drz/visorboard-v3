@@ -1,6 +1,16 @@
 import { NextRequest } from 'next/server';
-import { openai, ASSISTANT_ID } from '@/lib/ai/openai';
-import { searchPackages, showContactForm, getRequestStatus, createQuotationRequest } from '@/lib/ai/tools';
+import { streamText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import {
+  searchPackages,
+  showContactForm,
+  getRequestStatus as getRequestStatusTool,
+  createQuotationRequest as createQuotationRequestTool,
+  executeGetRequestStatus,
+  executeCreateQuotationRequest,
+} from '@/lib/ai/tools';
+import { updateSessionMessages } from '@/lib/firebase/sessions';
+import type { Message } from '@/lib/types/chat';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60; // 60 seconds max for streaming
@@ -8,7 +18,9 @@ export const maxDuration = 60; // 60 seconds max for streaming
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { threadId, message, userId } = body;
+    const { messages, userId } = body;
+
+    console.log('[Chat API] Request:', { userId, messageCount: messages?.length });
 
     // Verify authentication
     if (!userId) {
@@ -18,208 +30,127 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!message || typeof message !== 'string') {
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return new Response(
-        JSON.stringify({ error: 'Message is required' }),
+        JSON.stringify({ error: 'Messages array is required' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // Create or retrieve thread
-    let thread;
-    if (threadId) {
-      try {
-        thread = await openai.beta.threads.retrieve(threadId);
-      } catch (error) {
-        console.error('Error retrieving thread:', error);
-        // If thread not found, create a new one
-        thread = await openai.beta.threads.create();
-      }
-    } else {
-      thread = await openai.beta.threads.create();
-    }
+    // Convert our Message format to Vercel AI SDK format
+    const formattedMessages = messages.map((msg: Message) => ({
+      role: msg.role,
+      content: msg.content,
+    }));
 
-    // Add user message to thread
-    await openai.beta.threads.messages.create(thread.id, {
-      role: 'user',
-      content: message,
-    });
+    console.log('[Chat API] Calling streamText with', formattedMessages.length, 'messages');
 
-    // Create streaming response
-    const encoder = new TextEncoder();
+    // Create tools with userId injected for security
+    const toolsWithContext = {
+      searchPackages,
+      showContactForm,
 
-    const stream = new ReadableStream({
-      async start(controller) {
-        try {
-          // Send thread ID first
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ type: 'thread_id', threadId: thread.id })}\n\n`)
-          );
+      // Wrap getRequestStatus to inject userId
+      getRequestStatus: {
+        ...getRequestStatusTool,
+        execute: async ({ requestId }: { requestId?: string }) => {
+          console.log('[getRequestStatus] Executing with userId:', userId, 'requestId:', requestId);
+          return await executeGetRequestStatus(userId, requestId);
+        },
+      },
 
-          // Create and stream the run
-          const runStream = openai.beta.threads.runs.stream(thread.id, {
-            assistant_id: ASSISTANT_ID,
+      // Wrap createQuotationRequest to inject userId
+      createQuotationRequest: {
+        ...createQuotationRequestTool,
+        execute: async ({
+          serviceIds,
+          contactName,
+          contactEmail,
+          contactPhone,
+          message,
+        }: {
+          serviceIds: string[];
+          contactName: string;
+          contactEmail: string;
+          contactPhone?: string;
+          message?: string;
+        }) => {
+          console.log('[createQuotationRequest] Executing with userId:', userId);
+          return await executeCreateQuotationRequest(userId, {
+            serviceIds,
+            contactName,
+            contactEmail,
+            contactPhone,
+            message,
           });
+        },
+      },
+    };
 
-          for await (const event of runStream) {
-            try {
-              // Handle text deltas (streaming content)
-              if (event.event === 'thread.message.delta') {
-                const delta = event.data.delta;
-                if (delta.content && delta.content[0]) {
-                  const content = delta.content[0];
-                  if (content.type === 'text' && content.text?.value) {
-                    controller.enqueue(
-                      encoder.encode(
-                        `data: ${JSON.stringify({ type: 'text_delta', content: content.text.value })}\n\n`
-                      )
-                    );
-                  }
-                }
-              }
+    // Use streamText with multi-step tool calling
+    const result = streamText({
+      model: openai('gpt-4o-mini'),
+      messages: formattedMessages,
+      system: `You are a helpful AI assistant for Visorboard, a platform that helps users find and select service packages.
 
-              // Handle tool calls (requires_action)
-              if (event.event === 'thread.run.requires_action') {
-                const action = event.data.required_action;
-                if (action?.type === 'submit_tool_outputs') {
-                  const toolCalls = action.submit_tool_outputs.tool_calls;
+Your role:
+- Help users discover relevant service packages based on their needs
+- Answer questions about available services in three categories:
+  1. Freelance/Fractional services (fractional CTO, part-time specialists, etc.)
+  2. AI Assistants (customer support bots, automation, etc.)
+  3. Tool Implementation (custom dashboards, integrations, etc.)
+- Guide users through the quotation request process
+- Check status of their previous requests
 
-                  console.log(`[TOOL CALLS] Assistant requested ${toolCalls.length} tool(s):`, toolCalls.map(t => t.function.name));
+When users express interest in services:
+1. Use searchPackages to find relevant options
+2. Present the packages clearly
+3. When they're ready, use showContactForm to collect their information
+4. Use createQuotationRequest to submit their request
 
-                  // Execute all tool calls
-                  const toolOutputs = await Promise.all(
-                    toolCalls.map(async (toolCall) => {
-                      try {
-                        const args = JSON.parse(toolCall.function.arguments);
-                        console.log(`[TOOL EXEC] Executing ${toolCall.function.name} with args:`, args);
+Be conversational, helpful, and professional.`,
 
-                        // Normalize function name (handle both camelCase and snake_case)
-                        const funcName = toolCall.function.name;
-                        let output;
-                        switch (funcName) {
-                          case 'searchPackages':
-                          case 'search_packages':
-                            output = await searchPackages(args);
-                            // Send tool result to frontend for rendering
-                            controller.enqueue(
-                              encoder.encode(
-                                `data: ${JSON.stringify({ type: 'tool_result', tool: 'searchPackages', result: output })}\n\n`
-                              )
-                            );
-                            break;
+      tools: toolsWithContext,
+      maxSteps: 5, // Allow multi-step reasoning with tools
 
-                          case 'showContactForm':
-                          case 'show_contact_form':
-                            output = await showContactForm();
-                            controller.enqueue(
-                              encoder.encode(
-                                `data: ${JSON.stringify({ type: 'tool_result', tool: 'showContactForm', result: output })}\n\n`
-                              )
-                            );
-                            break;
+      temperature: 0.7,
 
-                          case 'getRequestStatus':
-                          case 'get_request_status':
-                            // Normalize parameter names
-                            const requestId = args.requestId || args.request_id;
-                            output = await getRequestStatus({ userId, requestId });
-                            controller.enqueue(
-                              encoder.encode(
-                                `data: ${JSON.stringify({ type: 'tool_result', tool: 'getRequestStatus', result: output })}\n\n`
-                              )
-                            );
-                            break;
+      // Optional: Enable experimental features
+      // experimental_telemetry: {
+      //   isEnabled: true,
+      //   functionId: 'visorboard-chat',
+      // },
 
-                          case 'createQuotationRequest':
-                          case 'create_quotation_request': {
-                            // Normalize parameter names (handle both camelCase and snake_case)
-                            const serviceIds = (args.serviceIds || args.service_ids || []) as string[];
-                            // Handle contact object or flat parameters
-                            const contactObj = args.contact || {};
-                            const message = (args.message || '') as string;
-                            
-                            const payload = {
-                              userId,
-                              serviceIds,
-                              contact: {
-                                name: contactObj.name || args.contact_name || '',
-                                email: contactObj.email || args.contact_email || '',
-                                phone: contactObj.phone || args.contact_phone || '',
-                              },
-                              message,
-                            };
-                            output = await createQuotationRequest(payload);
-                            controller.enqueue(
-                              encoder.encode(
-                                `data: ${JSON.stringify({ type: 'tool_result', tool: 'createQuotationRequest', result: output })}\n\n`
-                              )
-                            );
-                            break;
-                          }
+      onFinish: async ({ finishReason, usage, text, toolCalls }) => {
+        console.log('[Chat API] Stream finished:', {
+          finishReason,
+          usage,
+          toolCallCount: toolCalls?.length || 0,
+          responseLength: text?.length || 0,
+        });
 
-                          default:
-                            output = { error: `Unknown tool: ${toolCall.function.name}` };
-                        }
+        // Save the assistant's response to Firestore
+        if (text) {
+          try {
+            const assistantMessage: Message = {
+              id: `${Date.now()}-assistant`,
+              role: 'assistant',
+              content: text,
+              timestamp: new Date(),
+            };
 
-                        console.log(`[TOOL RESULT] ${toolCall.function.name} returned:`, output);
-
-                        return {
-                          tool_call_id: toolCall.id,
-                          output: JSON.stringify(output),
-                        };
-                      } catch (toolError) {
-                        console.error(`[TOOL ERROR] ${toolCall.function.name} failed:`, toolError);
-                        return {
-                          tool_call_id: toolCall.id,
-                          output: JSON.stringify({ error: 'Tool execution failed' }),
-                        };
-                      }
-                    })
-                  );
-
-                  // Submit tool outputs back to the assistant
-                  await openai.beta.threads.runs.submitToolOutputs(event.data.id, {
-                    thread_id: thread.id,
-                    tool_outputs: toolOutputs,
-                  });
-                }
-              }
-
-              // Handle completion
-              if (event.event === 'thread.run.completed') {
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`)
-                );
-              }
-
-              // Handle errors
-              if (event.event === 'thread.run.failed') {
-                console.error('Run failed:', event.data);
-                controller.enqueue(
-                  encoder.encode(
-                    `data: ${JSON.stringify({ type: 'error', error: 'Assistant run failed' })}\n\n`
-                  )
-                );
-              }
-            } catch (eventError) {
-              console.error('Error processing event:', eventError);
-            }
+            const updatedMessages = [...messages, assistantMessage];
+            await updateSessionMessages(userId, updatedMessages);
+            console.log('[Chat API] Saved assistant message to Firestore');
+          } catch (saveError) {
+            console.error('[Chat API] Failed to save message:', saveError);
           }
-
-          controller.close();
-        } catch (streamError) {
-          console.error('Stream error:', streamError);
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ type: 'error', error: 'Streaming failed' })}\n\n`
-            )
-          );
-          controller.close();
         }
       },
     });
 
-    return new Response(stream, {
+    // Return streaming response using toDataStreamResponse
+    return result.toDataStreamResponse({
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache, no-transform',
@@ -228,9 +159,12 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Chat API error:', error);
+    console.error('[Chat API] Error:', error);
     return new Response(
-      JSON.stringify({ error: 'Failed to process message' }),
+      JSON.stringify({
+        error: 'Failed to process message',
+        details: error instanceof Error ? error.message : 'Unknown error',
+      }),
       {
         status: 500,
         headers: { 'Content-Type': 'application/json' },
