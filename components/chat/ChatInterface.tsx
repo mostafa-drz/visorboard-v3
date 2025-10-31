@@ -37,7 +37,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [currentStreamContent, setCurrentStreamContent] = useState('');
   const authInitializedRef = useRef(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -66,14 +66,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     }
   }, [user, initialQuery]);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
-  }, []);
+  
 
   // Send message to OpenAI Assistants API
   const sendMessageToAssistant = async (message: string) => {
@@ -81,9 +74,6 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
 
     setIsStreaming(true);
     setCurrentStreamContent('');
-
-    // Create new AbortController for this request
-    abortControllerRef.current = new AbortController();
 
     try {
       const response = await fetch('/api/chat', {
@@ -96,7 +86,6 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
           message,
           userId: user.uid,
         }),
-        signal: abortControllerRef.current.signal,
       });
 
       if (!response.ok) {
@@ -111,7 +100,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
-      let assistantMessageId = `${Date.now()}-assistant`;
+      const assistantMessageId = `${Date.now()}-assistant`;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -178,17 +167,13 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         }
       }
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        console.log('Request aborted');
-      } else {
-        console.error('Error sending message:', error);
-        setAuthMessages(prev => [...prev, {
-          id: `${Date.now()}-error`,
-          role: 'assistant',
-          content: 'Sorry, there was an error processing your message. Please try again.',
-          timestamp: new Date(),
-        }]);
-      }
+      console.error('Error sending message:', error);
+      setAuthMessages(prev => [...prev, {
+        id: `${Date.now()}-error`,
+        role: 'assistant',
+        content: 'Sorry, there was an error processing your message. Please try again.',
+        timestamp: new Date(),
+      }]);
       setIsStreaming(false);
       setCurrentStreamContent('');
     }
