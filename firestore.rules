@@ -11,14 +11,9 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Users collection - user profiles and subcollections
-    match /users/{userId} {
+    // Users collection - covers user profile and all subcollections
+    match /users/{userId}/{document=**} {
       allow read, write: if isOwner(userId);
-
-      // Sessions subcollection - allow even if parent user doc doesn't exist
-      match /sessions/{sessionId} {
-        allow read, write: if isOwner(userId);
-      }
     }
 
     // Allow admin SDK access for server-side operations
