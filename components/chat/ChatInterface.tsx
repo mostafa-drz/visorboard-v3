@@ -197,10 +197,22 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
 
               // Handle different event types
               switch (data.type) {
+                case 'text-start':
+                  // New text block starting
+                  console.log('[Stream] Text started:', data.id);
+                  break;
+
                 case 'text-delta':
                   // Text chunk
-                  accumulatedContent += data.textDelta;
-                  setCurrentStreamContent(accumulatedContent);
+                  if (data.delta) {
+                    accumulatedContent += data.delta;
+                    setCurrentStreamContent(accumulatedContent);
+                  }
+                  break;
+
+                case 'text-end':
+                  // Text block completed
+                  console.log('[Stream] Text ended');
                   break;
 
                 case 'tool-input-available':
