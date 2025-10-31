@@ -84,11 +84,14 @@ export async function POST(req: NextRequest) {
                 if (action?.type === 'submit_tool_outputs') {
                   const toolCalls = action.submit_tool_outputs.tool_calls;
 
+                  console.log(`[TOOL CALLS] Assistant requested ${toolCalls.length} tool(s):`, toolCalls.map(t => t.function.name));
+
                   // Execute all tool calls
                   const toolOutputs = await Promise.all(
                     toolCalls.map(async (toolCall) => {
                       try {
                         const args = JSON.parse(toolCall.function.arguments);
+                        console.log(`[TOOL EXEC] Executing ${toolCall.function.name} with args:`, args);
 
                         let output;
                         switch (toolCall.function.name) {
@@ -137,12 +140,14 @@ export async function POST(req: NextRequest) {
                             output = { error: `Unknown tool: ${toolCall.function.name}` };
                         }
 
+                        console.log(`[TOOL RESULT] ${toolCall.function.name} returned:`, output);
+
                         return {
                           tool_call_id: toolCall.id,
                           output: JSON.stringify(output),
                         };
                       } catch (toolError) {
-                        console.error('Tool execution error:', toolError);
+                        console.error(`[TOOL ERROR] ${toolCall.function.name} failed:`, toolError);
                         return {
                           tool_call_id: toolCall.id,
                           output: JSON.stringify({ error: 'Tool execution failed' }),

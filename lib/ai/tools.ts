@@ -121,10 +121,14 @@ export async function createQuotationRequest(params: {
 }): Promise<{ id: string; status: string }> {
   try {
     const { userId, serviceIds, contact, message } = params;
+    console.log('[createQuotationRequest] Called with:', { userId, serviceIds, contact, message });
+    
     if (!userId || !Array.isArray(serviceIds) || serviceIds.length === 0 || !contact?.email) {
+      console.error('[createQuotationRequest] Validation failed:', { userId, serviceIds, contact });
       return Promise.reject(new Error('userId, serviceIds[], and contact.email are required'));
     }
 
+    console.log('[createQuotationRequest] Creating document in Firestore...');
     const ref = await adminDb.collection('quotation_requests').add({
       user_id: userId,
       service_ids: serviceIds,
@@ -137,6 +141,7 @@ export async function createQuotationRequest(params: {
       updated_at: new Date(),
     });
 
+    console.log('[createQuotationRequest] Successfully created document:', ref.id);
     return { id: ref.id, status: 'pending' };
   } catch (error) {
     console.error('Error in createQuotationRequest:', error);
