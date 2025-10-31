@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/firebase/auth-context';
+import { getUserSession, updateSessionMessages } from '@/lib/firebase/sessions';
+import type { Message } from '@/lib/types/chat';
 import { useAnonymousChat } from '@/hooks/useAnonymousChat';
 import { mockQuestions, mockPackages } from '@/lib/mock-data';
 import { MessageBubble } from './MessageBubble';
@@ -47,7 +49,25 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     scrollToBottom();
   }, [state.messages, authMessages]);
 
-  // Initialize authenticated user chat
+  // Load existing authenticated session (messages + thread)
+  useEffect(() => {
+    const loadSession = async () => {
+      if (!user || authInitializedRef.current) return;
+      try {
+        const session = await getUserSession(user.uid);
+        if (session) {
+          setThreadId(session.thread_id);
+          setAuthMessages(session.messages as unknown as AuthMessage[]);
+          authInitializedRef.current = true;
+        }
+      } catch {
+        // Non-blocking if session not found
+      }
+    };
+    loadSession();
+  }, [user]);
+
+  // Initialize authenticated user chat with initial query when no history exists
   useEffect(() => {
     if (user && !authInitializedRef.current && initialQuery) {
       authInitializedRef.current = true;
@@ -60,6 +80,8 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         timestamp: new Date(),
       };
       setAuthMessages([userMsg]);
+      // Persist user message
+      updateSessionMessages(user.uid, [userMsg as unknown as Message]).catch(() => {});
 
       // Send initial query to OpenAI
       sendMessageToAssistant(initialQuery);
@@ -139,12 +161,20 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                 case 'done':
                   // Finalize the assistant message
                   if (currentStreamContent) {
-                    setAuthMessages(prev => [...prev, {
-                      id: assistantMessageId,
-                      role: 'assistant',
-                      content: currentStreamContent,
-                      timestamp: new Date(),
-                    }]);
+                    setAuthMessages(prev => {
+                      const assistantMsg: AuthMessage = {
+                        id: assistantMessageId,
+                        role: 'assistant',
+                        content: currentStreamContent,
+                        timestamp: new Date(),
+                      };
+                      const next: AuthMessage[] = [...prev, assistantMsg];
+                      // Persist updated messages
+                      if (user) {
+                        updateSessionMessages(user.uid, next as unknown as Message[]).catch(() => {});
+                      }
+                      return next;
+                    });
                     setCurrentStreamContent('');
                   }
                   setIsStreaming(false);
@@ -246,7 +276,12 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         content: messageContent,
         timestamp: new Date(),
       };
-      setAuthMessages((prev) => [...prev, userMsg]);
+      setAuthMessages((prev) => {
+        const next = [...prev, userMsg];
+        // Persist updated messages
+        updateSessionMessages(user.uid, next as unknown as Message[]).catch(() => {});
+        return next;
+      });
 
       // Send to assistant
       sendMessageToAssistant(messageContent);
