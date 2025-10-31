@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/firebase/auth-context';
-import { getUserSession, updateSessionMessages } from '@/lib/firebase/sessions';
+import { getUserSession, updateSessionMessages, updateSelectedServices } from '@/lib/firebase/sessions';
 import type { Message } from '@/lib/types/chat';
 import { useAnonymousChat } from '@/hooks/useAnonymousChat';
 import { mockQuestions, mockPackages } from '@/lib/mock-data';
@@ -39,6 +39,11 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [currentStreamContent, setCurrentStreamContent] = useState('');
   const authInitializedRef = useRef(false);
+  // Tool UI state (authenticated)
+  const [toolPackages, setToolPackages] = useState<Array<{ id: string; name: string; description: string; category: string }>>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [showContactFormUI, setShowContactFormUI] = useState(false);
+  const [requestStatuses, setRequestStatuses] = useState<Array<{ id: string; status: string; created_at: string }>>([]);
   
 
   const scrollToBottom = () => {
@@ -165,8 +170,15 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                   break;
 
                 case 'tool_result':
-                  // Handle tool results (e.g., render package cards)
-                  console.log('Tool result:', data.tool, data.result);
+                  if (data.tool === 'searchPackages' && data.result?.packages) {
+                    setToolPackages(data.result.packages);
+                  }
+                  if (data.tool === 'showContactForm' && data.result?.show) {
+                    setShowContactFormUI(true);
+                  }
+                  if (data.tool === 'getRequestStatus' && data.result?.requests) {
+                    setRequestStatuses(data.result.requests);
+                  }
                   break;
               }
             } catch (parseError) {
@@ -330,6 +342,60 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                   timestamp: new Date(),
                 }}
               />
+            )}
+
+            {/* Tool: searchPackages → render package cards */}
+            {toolPackages.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {toolPackages.map((pkg) => (
+                  <PackageCard
+                    key={pkg.id}
+                    package={{ ...pkg, cost: '—' }}
+                    selected={selectedServiceIds.includes(pkg.id)}
+                    onToggle={async () => {
+                      const next = selectedServiceIds.includes(pkg.id)
+                        ? selectedServiceIds.filter((id) => id !== pkg.id)
+                        : [...selectedServiceIds, pkg.id];
+                      setSelectedServiceIds(next);
+                      if (user) {
+                        await updateSelectedServices(user.uid, next).catch(() => {});
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Tool: showContactForm → render basic form (placeholder) */}
+            {showContactFormUI && (
+              <div className="rounded-lg border border-border p-4">
+                <div className="mb-2 font-semibold">Request a Quote</div>
+                <div className="grid gap-2">
+                  <Input placeholder="Your name" />
+                  <Input placeholder="Email" type="email" />
+                  <Input placeholder="Phone (optional)" />
+                  <Input placeholder="Message" />
+                  <div className="flex gap-2">
+                    <Button disabled>Submit (M4)</Button>
+                    <Button variant="secondary" onClick={() => setShowContactFormUI(false)}>Close</Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Tool: getRequestStatus → render list */}
+            {requestStatuses.length > 0 && (
+              <div className="rounded-lg border border-border p-4">
+                <div className="mb-2 font-semibold">Your recent requests</div>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  {requestStatuses.map((r) => (
+                    <li key={r.id} className="flex items-center justify-between">
+                      <span className="truncate">{r.id}</span>
+                      <span className="ml-4 rounded bg-muted px-2 py-0.5 text-foreground">{r.status}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {/* Show loading indicator when streaming starts */}
