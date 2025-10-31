@@ -26,7 +26,7 @@ interface AuthMessage {
 }
 
 export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, userProfile, loading: authLoading } = useAuth();
   const { state, addMessage, setStep, setAnswer, togglePackage } = useAnonymousChat();
   const [input, setInput] = useState('');
   const [showSignupGate, setShowSignupGate] = useState(false);
@@ -60,7 +60,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     scrollToBottom();
   }, [state.messages, authMessages]);
 
-  // Load existing authenticated session (messages + thread)
+  // Load existing authenticated session (messages + thread + selected services)
   useEffect(() => {
     const loadSession = async () => {
       if (!user || authInitializedRef.current) return;
@@ -69,6 +69,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
         if (session) {
           setThreadId(session.thread_id);
           setAuthMessages(session.messages as unknown as AuthMessage[]);
+          setSelectedServiceIds(session.selected_service_ids || []);
           authInitializedRef.current = true;
         }
       } catch {
@@ -77,6 +78,14 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
     };
     loadSession();
   }, [user]);
+
+  // Pre-fill contact form when userProfile is available or when form is shown
+  useEffect(() => {
+    if (userProfile && (showContactFormUI || !contactEmail)) {
+      setContactName(userProfile.company || '');
+      setContactEmail(userProfile.email || '');
+    }
+  }, [userProfile, showContactFormUI, contactEmail]);
 
   // Send message to OpenAI Assistants API
   const sendMessageToAssistant = useCallback(async (message: string) => {
@@ -178,6 +187,14 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                 case 'tool_result':
                   if (data.tool === 'searchPackages' && data.result?.packages) {
                     setToolPackages(data.result.packages);
+                    // Auto-select first package if none selected
+                    if (selectedServiceIds.length === 0 && data.result.packages.length > 0) {
+                      const firstPackageId = data.result.packages[0].id;
+                      setSelectedServiceIds([firstPackageId]);
+                      if (user) {
+                        updateSelectedServices(user.uid, [firstPackageId]).catch(() => {});
+                      }
+                    }
                   }
                   if (data.tool === 'showContactForm' && data.result?.show) {
                     setShowContactFormUI(true);
@@ -204,7 +221,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       setIsStreaming(false);
       setCurrentStreamContent('');
     }
-  }, [user, threadId]);
+  }, [user, threadId, selectedServiceIds]);
 
   // Initialize authenticated user chat with initial query when no history exists
   useEffect(() => {
@@ -384,8 +401,14 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                   <div className="flex gap-2">
                     <Button
                       onClick={async () => {
-                        if (!user) return;
-                        if (!contactEmail || selectedServiceIds.length === 0) return;
+                        if (!user || !contactEmail) {
+                          setSubmitResult('Please provide an email address');
+                          return;
+                        }
+                        if (selectedServiceIds.length === 0) {
+                          setSubmitResult('Please select at least one service package');
+                          return;
+                        }
                         setSubmitBusy(true);
                         setSubmitResult(null);
                         try {
@@ -401,25 +424,40 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
                           });
                           if (res.ok) {
                             const data = await res.json();
-                            setSubmitResult(`Request submitted: ${data.id}`);
+                            setSubmitResult(`✅ Request submitted successfully! ID: ${data.id}`);
                             setContactMsg('');
+                            setContactPhone('');
+                            setShowContactFormUI(false);
                           } else {
-                            setSubmitResult('Failed to submit');
+                            const errorData = await res.json().catch(() => ({ error: 'Unknown error' }));
+                            setSubmitResult(`Failed: ${errorData.error || 'Please try again'}`);
                           }
-                        } catch {
-                          setSubmitResult('Failed to submit');
+                        } catch (error) {
+                          console.error('Submit error:', error);
+                          setSubmitResult('Failed to submit. Please check your connection and try again.');
                         } finally {
                           setSubmitBusy(false);
                         }
                       }}
-                      disabled={submitBusy || !contactEmail || selectedServiceIds.length === 0}
+                      disabled={submitBusy}
                     >
                       {submitBusy ? 'Submitting...' : 'Submit'}
                     </Button>
                     <Button variant="secondary" onClick={() => setShowContactFormUI(false)}>Close</Button>
                   </div>
                   {submitResult && (
-                    <div className="text-sm text-muted-foreground">{submitResult}</div>
+                    <div className={`text-sm mt-2 ${
+                      submitResult.startsWith('✅') 
+                        ? 'text-green-600 dark:text-green-400' 
+                        : 'text-red-600 dark:text-red-400'
+                    }`}>
+                      {submitResult}
+                    </div>
+                  )}
+                  {selectedServiceIds.length === 0 && toolPackages.length > 0 && (
+                    <div className="text-xs text-muted-foreground mt-2">
+                      💡 Select service packages above to include them in your request
+                    </div>
                   )}
                 </div>
               </div>
