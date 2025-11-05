@@ -137,16 +137,16 @@ const MOCK_PACKAGES: Package[] = [
   },
 ];
 
-const CATEGORIES = ['Product', 'Design', 'Growth', 'Scale', 'Marketing', 'Brand'];
+const CATEGORIES = ['All', 'Product', 'Design', 'Growth', 'Scale', 'Marketing', 'Brand'];
 
 export default function PackagesPage() {
-  const [selectedCategory, setSelectedCategory] = useState<string>('Product');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
 
   // Filter packages by selected category
-  const filteredPackages = MOCK_PACKAGES.filter(
-    (pkg) => pkg.category === selectedCategory
-  );
+  const filteredPackages = selectedCategory === 'All'
+    ? MOCK_PACKAGES
+    : MOCK_PACKAGES.filter((pkg) => pkg.category === selectedCategory);
 
   const handleTogglePackage = (packageId: string) => {
     setSelectedPackages((prev) =>
@@ -183,7 +183,9 @@ export default function PackagesPage() {
           </div>
 
           {/* Category Title */}
-          <h1 className="mb-8 text-4xl font-bold">{selectedCategory}</h1>
+          <h1 className="mb-8 text-4xl font-bold">
+            {selectedCategory === 'All' ? 'All Packages' : selectedCategory}
+          </h1>
 
           {/* Packages Grid */}
           {filteredPackages.length > 0 ? (
