@@ -5,10 +5,11 @@ import { useAuth } from '@/lib/firebase/auth-context';
 import { getUserSession, updateSessionMessages, updateSelectedServices } from '@/lib/firebase/sessions';
 import type { Message } from '@/lib/types/chat';
 import { useAnonymousChat } from '@/hooks/useAnonymousChat';
-import { mockQuestions, mockPackages } from '@/lib/mock-data';
+import { mockQuestions } from '@/lib/mock-data';
 import { MessageBubble } from './MessageBubble';
 import { QuickReplyButtons } from './QuickReplyButtons';
 import { PackageCard } from './PackageCard';
+import { PackageSkeletonCard } from './PackageSkeletonCard';
 import { SignupGate } from '../anonymous/SignupGate';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -311,25 +312,11 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       }, 500);
     } else if (questionId === 'q3') {
       setTimeout(() => {
-        addMessage({
-          role: 'assistant',
-          content: "Thanks for sharing! Given this, I'd recommend the following packages to get started:",
-        });
         setStep('packages');
-      }, 500);
+      }, 300);
     }
   };
 
-  const handlePackageToggle = (packageId: string) => {
-    if (state.selectedPackages.length === 0) {
-      // First selection triggers signup gate
-      togglePackage(packageId);
-      setShowSignupGate(true);
-    } else {
-      // Already have selections, just toggle
-      togglePackage(packageId);
-    }
-  };
 
   const handleSendMessage = () => {
     if (!input.trim() || isStreaming) return;
@@ -580,16 +567,11 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
             />
           )}
 
-          {/* Package Cards */}
+          {/* Skeleton Packages (anonymous) */}
           {state.currentStep === 'packages' && (
             <div className="grid gap-4 sm:grid-cols-2">
-              {mockPackages.map((pkg) => (
-                <PackageCard
-                  key={pkg.id}
-                  package={pkg}
-                  selected={state.selectedPackages.includes(pkg.id)}
-                  onToggle={() => handlePackageToggle(pkg.id)}
-                />
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <PackageSkeletonCard key={idx} onClick={() => setShowSignupGate(true)} />
               ))}
             </div>
           )}

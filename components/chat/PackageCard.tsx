@@ -5,15 +5,16 @@ import { Badge } from '@/components/ui/badge';
 interface PackageCardProps {
   package: Package;
   selected: boolean;
+  muted?: boolean;
   onToggle: () => void;
 }
 
-export function PackageCard({ package: pkg, selected, onToggle }: PackageCardProps) {
+export function PackageCard({ package: pkg, selected, muted = false, onToggle }: PackageCardProps) {
   return (
     <Card
       className={`relative cursor-pointer transition-all ${
         selected ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600' : 'hover:border-muted-foreground'
-      }`}
+      } ${muted ? 'opacity-60' : ''}`}
       onClick={onToggle}
     >
       <div className="p-6">
