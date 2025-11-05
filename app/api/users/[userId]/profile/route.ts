@@ -31,6 +31,8 @@ export async function GET(
       email: data?.email,
       role: data?.role,
       company: data?.company,
+      name: data?.name,
+      phone: data?.phone,
       created_at: data?.created_at?.toDate(),
       updated_at: data?.updated_at?.toDate(),
     };

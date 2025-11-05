@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { adminDb } from '@/lib/firebase/admin';
 import { openai as openaiClient } from '@/lib/ai/openai';
 import { VECTOR_STORE_ID } from '@/lib/ai/openai';
+import { getUserProfileAdmin, updateUserProfileAdmin } from '@/lib/firebase/users-admin';
 
 /**
  * Tool: searchPackages
@@ -150,7 +151,7 @@ function parsePackagesFromResponse(responseText: string, categoryFilter?: string
 
     // Simple pattern matching (can be improved with more sophisticated parsing)
     const lines = responseText.split('\n');
-    let currentPackage: any = null;
+    let currentPackage: { name?: string; description?: string; category?: string } | null = null;
 
     for (const line of lines) {
       const trimmed = line.trim();
@@ -237,6 +238,96 @@ export const showContactForm = tool({
 });
 
 /**
+ * Tool: getUserContactInfo
+ *
+ * Gets user's contact information from profile and previous quotation requests.
+ */
+export const getUserContactInfo = tool({
+  description: "Get user's contact information from profile and previous quotation requests. Use this to check what contact information is already available before asking the user for it.",
+  inputSchema: z.object({}),
+  execute: async () => {
+    try {
+      // userId will be injected by API route
+      console.log('[getUserContactInfo] Called - userId will be injected by API route');
+      return {
+        email: '',
+        name: undefined,
+        phone: undefined,
+        hasProfile: false,
+        note: 'User ID will be injected by API route',
+      };
+    } catch (error) {
+      console.error('Error in getUserContactInfo:', error);
+      return {
+        email: '',
+        name: undefined,
+        phone: undefined,
+        hasProfile: false,
+      };
+    }
+  },
+});
+
+/**
+ * Helper function to execute getUserContactInfo with userId
+ */
+export async function executeGetUserContactInfo(userId: string) {
+  try {
+    // Fetch user profile
+    const profile = await getUserProfileAdmin(userId);
+    
+    let email = '';
+    let name: string | undefined;
+    let phone: string | undefined;
+    let hasProfile = false;
+
+    if (profile) {
+      email = profile.email;
+      name = profile.name;
+      phone = profile.phone;
+      hasProfile = true;
+    }
+
+    // If profile missing or missing name/phone, fetch from most recent quotation request
+    if ((!profile || !name || !phone) && userId) {
+      const quotationRequestsRef = adminDb.collection('users').doc(userId).collection('quotation_requests');
+      const snapshot = await quotationRequestsRef
+        .orderBy('created_at', 'desc')
+        .limit(1)
+        .get();
+
+      if (!snapshot.empty) {
+        const recentRequest = snapshot.docs[0].data();
+        if (!name && recentRequest.contact_name) {
+          name = recentRequest.contact_name;
+        }
+        if (!phone && recentRequest.contact_phone) {
+          phone = recentRequest.contact_phone;
+        }
+        if (!email && recentRequest.contact_email) {
+          email = recentRequest.contact_email;
+        }
+      }
+    }
+
+    return {
+      email,
+      name,
+      phone,
+      hasProfile,
+    };
+  } catch (error) {
+    console.error('Error in executeGetUserContactInfo:', error);
+    return {
+      email: '',
+      name: undefined,
+      phone: undefined,
+      hasProfile: false,
+    };
+  }
+}
+
+/**
  * Tool: getRequestStatus
  *
  * Retrieves the status of quotation requests from Firestore.
@@ -270,11 +361,11 @@ export const getRequestStatus = tool({
  * Creates a new quotation request in Firestore.
  */
 export const createQuotationRequest = tool({
-  description: 'Create a quotation request for selected services. Use this when the user provides their contact information and confirms they want to request a quote.',
+  description: 'Create a quotation request for selected services. Contact fields (name, email, phone) are optional - if not provided, will use existing profile data. Only provide fields that differ from what is already stored. Use this when the user confirms they want to request a quote.',
   inputSchema: z.object({
     serviceIds: z.array(z.string()).describe('Array of selected service/package IDs'),
-    contactName: z.string().describe('User full name'),
-    contactEmail: z.string().describe('User email address'),
+    contactName: z.string().optional().describe('User full name (optional - will use profile if not provided)'),
+    contactEmail: z.string().optional().describe('User email address (optional - will use profile email if not provided)'),
     contactPhone: z.string().optional().describe('User phone number (optional)'),
     message: z.string().optional().describe('Additional message or requirements from the user'),
   }),
@@ -357,8 +448,8 @@ export async function executeCreateQuotationRequest(
   userId: string,
   params: {
     serviceIds: string[];
-    contactName: string;
-    contactEmail: string;
+    contactName?: string;
+    contactEmail?: string;
     contactPhone?: string;
     message?: string;
   }
@@ -368,17 +459,64 @@ export async function executeCreateQuotationRequest(
 
     const { serviceIds, contactName, contactEmail, contactPhone, message } = params;
 
-    if (!userId || !Array.isArray(serviceIds) || serviceIds.length === 0 || !contactEmail) {
-      const errorMsg = `Missing required fields: userId=${!!userId}, serviceIds=${serviceIds?.length || 0}, contactEmail=${!!contactEmail}`;
+    if (!userId || !Array.isArray(serviceIds) || serviceIds.length === 0) {
+      const errorMsg = `Missing required fields: userId=${!!userId}, serviceIds=${serviceIds?.length || 0}`;
       console.error('[executeCreateQuotationRequest] Validation failed:', errorMsg);
-      throw new Error('userId, serviceIds[], and contactEmail are required');
+      throw new Error('userId and serviceIds[] are required');
     }
 
+    // Step 1: Fetch user profile to get existing contact info
+    const profile = await getUserProfileAdmin(userId);
+    
+    // Step 2: Fetch most recent quotation request if profile missing fields
+    let recentRequestData: { contact_name?: string; contact_email?: string; contact_phone?: string } = {};
+    if ((!profile || !profile.name || !profile.phone) && userId) {
+      const quotationRequestsRef = adminDb.collection('users').doc(userId).collection('quotation_requests');
+      const snapshot = await quotationRequestsRef
+        .orderBy('created_at', 'desc')
+        .limit(1)
+        .get();
+      
+      if (!snapshot.empty) {
+        const recentRequest = snapshot.docs[0].data();
+        recentRequestData = {
+          contact_name: recentRequest.contact_name,
+          contact_email: recentRequest.contact_email,
+          contact_phone: recentRequest.contact_phone,
+        };
+      }
+    }
+
+    // Step 3: Merge contact info (priority: AI-provided → profile → recent request)
+    const finalEmail = contactEmail || profile?.email || recentRequestData.contact_email || '';
+    const finalName = contactName || profile?.name || recentRequestData.contact_name || '';
+    const finalPhone = contactPhone || profile?.phone || recentRequestData.contact_phone || '';
+
+    // Validate email is available
+    if (!finalEmail) {
+      throw new Error('Email is required. Please provide contact email or ensure user profile has email.');
+    }
+
+    // Step 4: Update user profile with any new/missing fields
+    const profileUpdates: { name?: string; phone?: string } = {};
+    if (finalName && (!profile || !profile.name)) {
+      profileUpdates.name = finalName;
+    }
+    if (finalPhone && (!profile || !profile.phone)) {
+      profileUpdates.phone = finalPhone;
+    }
+
+    if (Object.keys(profileUpdates).length > 0) {
+      console.log('[executeCreateQuotationRequest] Updating profile with:', profileUpdates);
+      await updateUserProfileAdmin(userId, profileUpdates);
+    }
+
+    // Step 5: Create quotation request with merged contact info
     const docData = {
       service_ids: serviceIds,
-      contact_name: contactName,
-      contact_email: contactEmail,
-      contact_phone: contactPhone || '',
+      contact_name: finalName,
+      contact_email: finalEmail,
+      contact_phone: finalPhone,
       message: message || '',
       status: 'pending',
       created_at: new Date(),

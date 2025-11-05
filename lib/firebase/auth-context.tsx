@@ -9,6 +9,8 @@ interface UserProfile {
   email: string;
   role: string;
   company: string;
+  name?: string;
+  phone?: string;
   created_at: Date;
   updated_at: Date;
 }

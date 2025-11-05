@@ -5,8 +5,10 @@ import {
   searchPackages,
   showContactForm,
   getRequestStatus as getRequestStatusTool,
+  getUserContactInfo as getUserContactInfoTool,
   createQuotationRequest as createQuotationRequestTool,
   executeGetRequestStatus,
+  executeGetUserContactInfo,
   executeCreateQuotationRequest,
 } from '@/lib/ai/tools';
 import { updateSessionMessagesAdmin } from '@/lib/firebase/sessions-admin';
@@ -50,6 +52,15 @@ export async function POST(req: NextRequest) {
       searchPackages,
       showContactForm,
 
+      // Wrap getUserContactInfo to inject userId
+      getUserContactInfo: {
+        ...getUserContactInfoTool,
+        execute: async () => {
+          console.log('[getUserContactInfo] Executing with userId:', userId);
+          return await executeGetUserContactInfo(userId);
+        },
+      },
+
       // Wrap getRequestStatus to inject userId
       getRequestStatus: {
         ...getRequestStatusTool,
@@ -70,8 +81,8 @@ export async function POST(req: NextRequest) {
           message,
         }: {
           serviceIds: string[];
-          contactName: string;
-          contactEmail: string;
+          contactName?: string;
+          contactEmail?: string;
           contactPhone?: string;
           message?: string;
         }) => {
@@ -112,10 +123,14 @@ Your role:
 When users express interest in services:
 1. Use searchPackages to find relevant options
 2. Present the packages clearly
-3. When they're ready, use showContactForm to collect their information
-4. Use createQuotationRequest to submit their request
+3. When they're ready to request a quote:
+   - First, use getUserContactInfo to check what contact information is already available
+   - Confirm existing information with the user (e.g., "I have your email as user@example.com, is that correct?")
+   - Only ask for missing information (name, phone number)
+   - Use createQuotationRequest with only the fields that are new or different from stored information
+4. Use showContactForm if you need to collect information in a structured way
 
-Be conversational, helpful, and professional.`,
+Be conversational, helpful, and professional. Always confirm existing information before asking for new details.`,
 
       tools: toolsWithContext,
       stopWhen: stepCountIs(5), // Allow AI to call tools and then synthesize response
