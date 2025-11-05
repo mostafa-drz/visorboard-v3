@@ -333,9 +333,9 @@ export async function executeGetUserContactInfo(userId: string) {
  * Retrieves the status of quotation requests from Firestore.
  */
 export const getRequestStatus = tool({
-  description: 'Get the status of quotation requests for the current user. Use this when the user asks about their previous requests or quote status.',
+  description: 'ALWAYS use this tool when the user asks about their quotation requests, wants to check status, asks "what requests I have", "show my requests", "check status", or any variation. This tool fetches the current status from the database - DO NOT rely on conversation history. Returns: request ID, status (pending/quoted/completed), service IDs, creation date, and message.',
   inputSchema: z.object({
-    requestId: z.string().optional().describe('Specific request ID to check. If not provided, returns all recent requests.'),
+    requestId: z.string().optional().describe('Specific request ID to check. If not provided, returns all recent requests (up to 10).'),
   }),
   execute: async ({ requestId }) => {
     try {
@@ -413,6 +413,10 @@ export async function executeGetRequestStatus(userId: string, requestId?: string
           {
             id: doc.id,
             status: data?.status || 'unknown',
+            service_ids: data?.service_ids || [],
+            contact_name: data?.contact_name || '',
+            contact_email: data?.contact_email || '',
+            message: data?.message || '',
             created_at: data?.created_at?.toDate?.()?.toISOString?.() || '',
           },
         ],
@@ -428,6 +432,10 @@ export async function executeGetRequestStatus(userId: string, requestId?: string
         return {
           id: doc.id,
           status: data.status || 'unknown',
+          service_ids: data.service_ids || [],
+          contact_name: data.contact_name || '',
+          contact_email: data.contact_email || '',
+          message: data.message || '',
           created_at: data.created_at?.toDate?.()?.toISOString?.() || '',
         };
       });
