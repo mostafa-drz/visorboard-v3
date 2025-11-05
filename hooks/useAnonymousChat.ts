@@ -20,7 +20,7 @@ export function useAnonymousChat() {
       try {
         const parsed = JSON.parse(stored);
         // Convert timestamp strings back to Date objects
-        const messages = parsed.messages.map((msg: Message & { timestamp: string }) => ({
+        const messages = (parsed.messages || []).map((msg: Message & { timestamp: string }) => ({
           ...msg,
           timestamp: new Date(msg.timestamp),
         }));
@@ -37,7 +37,15 @@ export function useAnonymousChat() {
 
   // Save to localStorage whenever state changes
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // Convert Date objects to ISO strings for proper serialization
+    const serializableState = {
+      ...state,
+      messages: (state.messages || []).map((msg) => ({
+        ...msg,
+        timestamp: msg.timestamp.toISOString(),
+      })),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(serializableState));
   }, [state]);
 
   const addMessage = (message: Omit<Message, 'id' | 'timestamp'>) => {
