@@ -32,7 +32,12 @@ export default function Home() {
             <span className="text-foreground">
               Pick from pre-built packages to accelerate your growth
             </span>
-            <button className="text-blue-600 hover:underline">Browse →</button>
+            <button
+              onClick={() => router.push('/packages')}
+              className="text-blue-600 hover:underline"
+            >
+              Browse →
+            </button>
           </div>
         </div>
       </div>
@@ -90,7 +95,12 @@ export default function Home() {
         <div className="mx-auto max-w-7xl px-6">
           <div className="mb-8 flex items-center justify-between">
             <h2 className="text-2xl font-semibold">Browse our packages</h2>
-            <button className="text-sm text-blue-600 hover:underline">See all →</button>
+            <button
+              onClick={() => router.push('/packages')}
+              className="text-sm text-blue-600 hover:underline"
+            >
+              See all →
+            </button>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
