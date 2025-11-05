@@ -1,31 +1,22 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
-import { ChatInterface } from '@/components/chat/ChatInterface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ArrowRight } from 'lucide-react';
 
 export default function Home() {
+  const router = useRouter();
   const [query, setQuery] = useState('');
-  const [showChat, setShowChat] = useState(false);
 
   const handleStartChat = () => {
     if (query.trim()) {
-      setShowChat(true);
+      router.push(`/chat?q=${encodeURIComponent(query.trim())}`);
     }
   };
-
-  if (showChat) {
-    return (
-      <div className="flex h-screen flex-col">
-        <Header />
-        <ChatInterface initialQuery={query} />
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen flex-col">
