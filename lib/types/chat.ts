@@ -25,6 +25,10 @@ export interface Package {
   tier?: string;
   description: string;
   cost: string;
+  status: 'active' | 'draft' | 'archived';
+  order?: number;
+  created_at: Date;
+  updated_at: Date;
 }
 
 export interface AnonymousChatState {

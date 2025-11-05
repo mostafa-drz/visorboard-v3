@@ -11,6 +11,12 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Packages collection - public read for active packages only
+    match /packages/{packageId} {
+      allow read: if resource.data.status == 'active';
+      allow write: if false; // Only via Firebase Console or Admin SDK
+    }
+
     // Users collection - covers user profile and all subcollections
     match /users/{userId}/{document=**} {
       allow read, write: if isOwner(userId);

@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
 import { PackageCard } from '@/components/chat/PackageCard';
 import { Button } from '@/components/ui/button';
 import { Package } from '@/lib/types/chat';
+import { getAllPackages } from '@/lib/firebase/packages';
+import { Loader2 } from 'lucide-react';
 
-// Expanded mock data matching the design
-const MOCK_PACKAGES: Package[] = [
+// Expanded mock data matching the design (with default values for new fields)
+const MOCK_PACKAGES_BASE = [
   // Product Category
   {
     id: 'product-research-setup',
@@ -137,16 +139,49 @@ const MOCK_PACKAGES: Package[] = [
   },
 ];
 
+// Add required fields to mock packages
+const MOCK_PACKAGES: Package[] = MOCK_PACKAGES_BASE.map((pkg) => ({
+  ...pkg,
+  status: 'active' as const,
+  order: 0,
+  created_at: new Date(),
+  updated_at: new Date(),
+}));
+
 const CATEGORIES = ['All', 'Product', 'Design', 'Growth', 'Scale', 'Marketing', 'Brand'];
 
 export default function PackagesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Fetch packages from Firestore
+  useEffect(() => {
+    const fetchPackages = async () => {
+      try {
+        setLoading(true);
+        const fetchedPackages = await getAllPackages();
+        setPackages(fetchedPackages);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching packages:', err);
+        setError('Failed to load packages');
+        // Fallback to mock data on error
+        setPackages(MOCK_PACKAGES);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPackages();
+  }, []);
 
   // Filter packages by selected category
   const filteredPackages = selectedCategory === 'All'
-    ? MOCK_PACKAGES
-    : MOCK_PACKAGES.filter((pkg) => pkg.category === selectedCategory);
+    ? packages
+    : packages.filter((pkg) => pkg.category === selectedCategory);
 
   const handleTogglePackage = (packageId: string) => {
     setSelectedPackages((prev) =>
@@ -187,8 +222,16 @@ export default function PackagesPage() {
             {selectedCategory === 'All' ? 'All Packages' : selectedCategory}
           </h1>
 
-          {/* Packages Grid */}
-          {filteredPackages.length > 0 ? (
+          {/* Loading State */}
+          {loading ? (
+            <div className="flex h-64 items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : error && packages.length === 0 ? (
+            <div className="flex h-64 items-center justify-center">
+              <p className="text-destructive">{error}</p>
+            </div>
+          ) : filteredPackages.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredPackages.map((pkg) => (
                 <PackageCard
