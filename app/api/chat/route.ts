@@ -7,9 +7,11 @@ import {
   getRequestStatus as getRequestStatusTool,
   getUserContactInfo as getUserContactInfoTool,
   createQuotationRequest as createQuotationRequestTool,
+  cancelRequest as cancelRequestTool,
   executeGetRequestStatus,
   executeGetUserContactInfo,
   executeCreateQuotationRequest,
+  executeCancelRequest,
 } from '@/lib/ai/tools';
 import { updateSessionMessagesAdmin } from '@/lib/firebase/sessions-admin';
 import type { Message } from '@/lib/types/chat';
@@ -103,6 +105,15 @@ export async function POST(req: NextRequest) {
           });
         },
       },
+
+      // Wrap cancelRequest to inject userId
+      cancelRequest: {
+        ...cancelRequestTool,
+        execute: async ({ requestId }: { requestId: string }) => {
+          console.log('[cancelRequest] Executing with userId:', userId, 'requestId:', requestId);
+          return await executeCancelRequest(userId, requestId);
+        },
+      },
     };
 
     // Use streamText with multi-step tool calling
@@ -124,6 +135,11 @@ IMPORTANT: When users ask about their requests, status, or what they've requeste
 - ALWAYS call getRequestStatus tool to get current data from the database
 - DO NOT rely on conversation history for request status
 - Use phrases like "check status", "what requests I have", "show my requests", "what services I requested" as triggers to call getRequestStatus
+
+When users want to cancel a request:
+- Use getRequestStatus to find the request ID if the user mentions it by name/description
+- Use cancelRequest tool with the request ID
+- Only pending requests can be cancelled - inform user if they try to cancel a quoted/completed request
 
 When users express interest in services:
 1. Use searchPackages to find relevant options

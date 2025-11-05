@@ -548,3 +548,101 @@ export async function executeCreateQuotationRequest(
     throw new Error('Failed to create quotation request');
   }
 }
+
+/**
+ * Tool: cancelRequest
+ *
+ * Cancels a quotation request by updating its status to 'cancelled'.
+ */
+export const cancelRequest = tool({
+  description: 'Cancel a quotation request. Use this when the user explicitly wants to cancel a request. The request will be marked as cancelled (not deleted) so it remains in history. Only pending requests can be cancelled - quoted or completed requests cannot be cancelled.',
+  inputSchema: z.object({
+    requestId: z.string().describe('The ID of the quotation request to cancel'),
+  }),
+  execute: async ({ requestId }) => {
+    try {
+      // userId will be injected by API route
+      console.log('[cancelRequest] Called with:', { requestId });
+      return {
+        success: false,
+        note: 'User ID will be injected by API route',
+      };
+    } catch (error) {
+      console.error('Error in cancelRequest:', error);
+      return {
+        success: false,
+        error: 'Failed to cancel request',
+      };
+    }
+  },
+});
+
+/**
+ * Helper function to execute cancelRequest with userId
+ * Called from API route with proper authentication context
+ */
+export async function executeCancelRequest(userId: string, requestId: string) {
+  try {
+    const quotationRequestsRef = adminDb.collection('users').doc(userId).collection('quotation_requests');
+    const docRef = quotationRequestsRef.doc(requestId);
+    
+    // Fetch the request to verify it exists and check status
+    const doc = await docRef.get();
+    
+    if (!doc.exists) {
+      return {
+        success: false,
+        error: 'Request not found',
+        requestId,
+      };
+    }
+
+    const data = doc.data();
+    const currentStatus = data?.status || 'unknown';
+
+    // Only allow cancelling pending requests
+    if (currentStatus !== 'pending') {
+      return {
+        success: false,
+        error: `Cannot cancel request with status "${currentStatus}". Only pending requests can be cancelled.`,
+        requestId,
+        currentStatus,
+      };
+    }
+
+    // Check if already cancelled (shouldn't happen if above check works, but safety check)
+    if (currentStatus === 'cancelled') {
+      return {
+        success: false,
+        error: 'Request is already cancelled',
+        requestId,
+      };
+    }
+
+    // Update status to cancelled
+    await docRef.update({
+      status: 'cancelled',
+      updated_at: new Date(),
+    });
+
+    console.log('[executeCancelRequest] Successfully cancelled request:', requestId);
+
+    return {
+      success: true,
+      requestId,
+      status: 'cancelled',
+      message: 'Request has been successfully cancelled',
+    };
+  } catch (error) {
+    console.error('[executeCancelRequest] Error:', error);
+    if (error instanceof Error) {
+      console.error('[executeCancelRequest] Error message:', error.message);
+      console.error('[executeCancelRequest] Error stack:', error.stack);
+    }
+    return {
+      success: false,
+      error: 'Failed to cancel request',
+      requestId,
+    };
+  }
+}

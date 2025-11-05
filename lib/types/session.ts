@@ -8,7 +8,7 @@ export interface QuotationRequest {
   contact_email: string;
   contact_phone?: string;
   message: string;
-  status: 'pending' | 'quoted' | 'completed';
+  status: 'pending' | 'quoted' | 'completed' | 'cancelled';
   created_at: Date;
   updated_at: Date;
 }
