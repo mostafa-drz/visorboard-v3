@@ -1,0 +1,227 @@
+'use client';
+
+import { useState } from 'react';
+import { Header } from '@/components/layout/Header';
+import { PackageCard } from '@/components/chat/PackageCard';
+import { Button } from '@/components/ui/button';
+import { Package } from '@/lib/types/chat';
+
+// Expanded mock data matching the design
+const MOCK_PACKAGES: Package[] = [
+  // Product Category
+  {
+    id: 'product-research-setup',
+    name: 'Research Setup',
+    category: 'Product',
+    description: 'User Research - Gain rapid insights into your users with a focused research sprint. We conduct a small-scale study to test assumptions, uncover opportunities—helping you make informed product decisions quickly.',
+    cost: 'From $5,000',
+  },
+  {
+    id: 'product-quick-study',
+    name: 'Quick Study',
+    category: 'Product',
+    description: 'User Research - Gain rapid insights into your users with a focused research sprint. We conduct a small-scale study to test assumptions, uncover opportunities—helping you make informed product decisions quickly.',
+    cost: 'From $8,000',
+  },
+  {
+    id: 'product-detailed-study',
+    name: 'Detailed Study',
+    category: 'Product',
+    description: 'User Research - Gain rapid insights into your users with a focused research sprint. We conduct a small-scale study to test assumptions, uncover opportunities—helping you make informed product decisions quickly.',
+    cost: 'From $12,000',
+  },
+
+  // Design Category
+  {
+    id: 'design-1-screen',
+    name: '1 Screen',
+    category: 'Design',
+    description: 'Product Design - Quick, high-quality design for a single screen with supporting writing and flows. Perfect for adding a single new feature with the tools to complete context in hours.',
+    cost: 'From $3,000',
+  },
+  {
+    id: 'design-2-3-screen',
+    name: '2-3 Screen',
+    category: 'Design',
+    description: 'Product Design - Design of 2-3 connected screens. Perfect for showcasing your flows, testing ideas, or pitching to investors.',
+    cost: 'From $6,000',
+  },
+  {
+    id: 'design-mvp-mockup',
+    name: 'MVP Mockup',
+    category: 'Design',
+    description: 'Product Design - Complete Minimum Viable Product (MVP) including core screens and user flows. Ideal for validating concepts with users or pitching to investors.',
+    cost: 'From $12,000',
+  },
+  {
+    id: 'design-full-product',
+    name: 'Full Product',
+    category: 'Design',
+    description: 'Product Design - Comprehensive design system for your entire platform or app. We create an intuitive, visually compelling experience tailored to all key screens and interactions.',
+    cost: 'From $25,000',
+  },
+  {
+    id: 'design-light',
+    name: 'Light',
+    category: 'Design',
+    tier: 'POPULAR',
+    description: 'Fractional Designer - Need consistent design support? Our fractional designer can help refine product UX, create new features, and maintain design systems on a part-time basis—perfect for startups that need consistent design work but not a full-time hire.',
+    cost: 'From $8,000/mo',
+  },
+  {
+    id: 'design-heavy',
+    name: 'Heavy',
+    category: 'Design',
+    description: 'Fractional Designer - Experienced fractional designer who deeply integrates into your team, providing high-touch support for product decisions, user research, and ready visuals. Perfect for companies needing frequent, high-quality design execution.',
+    cost: 'From $15,000/mo',
+  },
+
+  // Design - Wireframes
+  {
+    id: 'design-wireframe-1-screen',
+    name: '1 Screen',
+    category: 'Design',
+    description: 'Wireframes - Quick wireframe for a single screen to map out functionality and layout before full design. Great for quick iteration and user testing.',
+    cost: 'From $1,500',
+  },
+  {
+    id: 'design-wireframe-2-3-screen',
+    name: '2-3 Screen',
+    category: 'Design',
+    description: 'Wireframes - Wireframes for 2-3 screens with interactions and layouts, providing a clear blueprint for your design or development experience.',
+    cost: 'From $3,000',
+  },
+  {
+    id: 'design-wireframe-mvp',
+    name: 'MVP Mockup',
+    category: 'Design',
+    description: 'Wireframes - Complete Minimum Viable Product (MVP) wireframes, outlining core functionality and user flow before you guide development and testing into full design.',
+    cost: 'From $7,000',
+  },
+  {
+    id: 'design-wireframe-full',
+    name: 'Full Product',
+    category: 'Design',
+    description: 'Wireframes - Comprehensive wireframe system for your entire product, covering all necessary screens and interactions. A crucial asset for planning and streamlining development efforts moving into full design.',
+    cost: 'From $15,000',
+  },
+
+  // Growth Category (UX Review)
+  {
+    id: 'growth-quick-audit',
+    name: 'Quick Audit',
+    category: 'Growth',
+    description: 'UX Review - Rapid UX review identifying the most important areas for improvement and providing actionable recommendations to enhance the overall user experience.',
+    cost: 'From $3,000',
+  },
+  {
+    id: 'growth-medium-audit',
+    name: 'Medium Audit',
+    category: 'Growth',
+    description: 'UX Review - Thorough analysis encompassing user testing, data analysis, and expert evaluation, culminating in a detailed report with strategic improvement and strategic PR improvements.',
+    cost: 'From $7,000',
+  },
+  {
+    id: 'growth-full-audit',
+    name: 'Full Audit',
+    category: 'Growth',
+    description: 'UX Review - Comprehensive evaluation of user behavior, usability issues, accessibility concerns, and interaction improvements, paired with documentation for a seamless user experience.',
+    cost: 'From $12,000',
+  },
+  {
+    id: 'growth-custom-audit',
+    name: 'Custom Audit',
+    category: 'Growth',
+    description: 'UX Review - Tailored UX assessment designed for your unique product, covering all necessary aspects and providing strategic recommendations to drive optimal user experience.',
+    cost: 'Contact for pricing',
+  },
+];
+
+const CATEGORIES = ['Product', 'Design', 'Growth', 'Scale', 'Marketing', 'Brand'];
+
+export default function PackagesPage() {
+  const [selectedCategory, setSelectedCategory] = useState<string>('Product');
+  const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
+
+  // Filter packages by selected category
+  const filteredPackages = MOCK_PACKAGES.filter(
+    (pkg) => pkg.category === selectedCategory
+  );
+
+  const handleTogglePackage = (packageId: string) => {
+    setSelectedPackages((prev) =>
+      prev.includes(packageId)
+        ? prev.filter((id) => id !== packageId)
+        : [...prev, packageId]
+    );
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <Header />
+
+      <main className="flex-1">
+        <div className="mx-auto max-w-7xl px-6 py-12">
+          {/* Category Filter Tabs */}
+          <div className="mb-8 flex flex-wrap gap-2">
+            {CATEGORIES.map((category) => (
+              <button
+                key={category}
+                onClick={() => setSelectedCategory(category)}
+                className={`flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
+                  selectedCategory === category
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-background text-foreground hover:bg-accent'
+                }`}
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-current text-xs">
+                  ⊕
+                </span>
+                {category}
+              </button>
+            ))}
+          </div>
+
+          {/* Category Title */}
+          <h1 className="mb-8 text-4xl font-bold">{selectedCategory}</h1>
+
+          {/* Packages Grid */}
+          {filteredPackages.length > 0 ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredPackages.map((pkg) => (
+                <PackageCard
+                  key={pkg.id}
+                  package={pkg}
+                  selected={selectedPackages.includes(pkg.id)}
+                  onToggle={() => handleTogglePackage(pkg.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex h-64 items-center justify-center">
+              <p className="text-muted-foreground">
+                No packages available in this category yet.
+              </p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Floating Action Button - Shows when packages selected */}
+      {selectedPackages.length > 0 && (
+        <div className="fixed bottom-8 right-8">
+          <Button
+            size="lg"
+            className="h-14 rounded-full px-8 shadow-lg"
+            onClick={() => {
+              // TODO: Navigate to quotation request or show modal
+              alert(`Selected ${selectedPackages.length} package(s)`);
+            }}
+          >
+            Request Quote ({selectedPackages.length})
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
