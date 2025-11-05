@@ -38,8 +38,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const docRef = await adminDb.collection('quotation_requests').add({
-      user_id: userId,
+    const docRef = await adminDb.collection('users').doc(userId).collection('quotation_requests').add({
       service_ids: serviceIds,
       contact_name: contact.name || '',
       contact_email: contact.email,

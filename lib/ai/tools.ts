@@ -308,7 +308,7 @@ export const createQuotationRequest = tool({
  */
 export async function executeGetRequestStatus(userId: string, requestId?: string) {
   try {
-    const quotationRequestsRef = adminDb.collection('quotation_requests');
+    const quotationRequestsRef = adminDb.collection('users').doc(userId).collection('quotation_requests');
 
     if (requestId) {
       const doc = await quotationRequestsRef.doc(requestId).get();
@@ -328,7 +328,6 @@ export async function executeGetRequestStatus(userId: string, requestId?: string
       };
     } else {
       const snapshot = await quotationRequestsRef
-        .where('user_id', '==', userId)
         .orderBy('created_at', 'desc')
         .limit(10)
         .get();
@@ -376,7 +375,6 @@ export async function executeCreateQuotationRequest(
     }
 
     const docData = {
-      user_id: userId,
       service_ids: serviceIds,
       contact_name: contactName,
       contact_email: contactEmail,
@@ -389,10 +387,10 @@ export async function executeCreateQuotationRequest(
 
     console.log('[executeCreateQuotationRequest] Attempting to write to Firestore:', docData);
 
-    const ref = await adminDb.collection('quotation_requests').add(docData);
+    const ref = await adminDb.collection('users').doc(userId).collection('quotation_requests').add(docData);
 
     console.log('[executeCreateQuotationRequest] Successfully created document:', ref.id);
-    console.log('[executeCreateQuotationRequest] Document path: quotation_requests/' + ref.id);
+    console.log('[executeCreateQuotationRequest] Document path: users/' + userId + '/quotation_requests/' + ref.id);
 
     return { id: ref.id, status: 'pending' };
   } catch (error) {
