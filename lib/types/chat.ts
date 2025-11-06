@@ -25,6 +25,7 @@ export interface Package {
   tier?: string;
   description: string;
   cost: string;
+  service_type?: 'freelance' | 'fractional' | 'ai-assistant' | 'tool-implementation' | 'bundle';
   status: 'active' | 'draft' | 'archived';
   order?: number;
   created_at: Date;

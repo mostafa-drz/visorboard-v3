@@ -126,6 +126,10 @@ function readCSVFiles(): Array<{ id: string; [key: string]: any }> {
           packageData.tier = record.tier.trim();
         }
 
+        if (record.service_type) {
+          packageData.service_type = record.service_type.trim();
+        }
+
         allPackages.push(packageData);
       }
     } catch (error) {
