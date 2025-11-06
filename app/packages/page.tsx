@@ -148,8 +148,6 @@ const MOCK_PACKAGES: Package[] = MOCK_PACKAGES_BASE.map((pkg) => ({
   updated_at: new Date(),
 }));
 
-const CATEGORIES = ['All', 'Product', 'Design', 'Growth', 'Scale', 'Marketing', 'Brand'];
-
 export default function PackagesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
@@ -178,6 +176,9 @@ export default function PackagesPage() {
     fetchPackages();
   }, []);
 
+  // Extract unique categories from packages dynamically
+  const categories = ['All', ...Array.from(new Set(packages.map((pkg) => pkg.category))).sort()];
+
   // Filter packages by selected category
   const filteredPackages = selectedCategory === 'All'
     ? packages
@@ -199,7 +200,7 @@ export default function PackagesPage() {
         <div className="mx-auto max-w-7xl px-6 py-12">
           {/* Category Filter Tabs */}
           <div className="mb-8 flex flex-wrap gap-2">
-            {CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category}
                 onClick={() => setSelectedCategory(category)}
