@@ -1,0 +1,6 @@
+id,name,category,description,cost,tier,order,status
+product-research-setup,Research Setup,Product,User Research - Gain rapid insights into your users with a focused research sprint. We conduct a small-scale study to test assumptions and uncover opportunities.,From $5000,,1,active
+product-quick-study,Quick Study,Product,User Research - Gain rapid insights into your users with a focused research sprint.,From $8000,,2,active
+design-1-screen,1 Screen,Design,Product Design - Quick high-quality design for a single screen with supporting writing and flows.,From $3000,,1,active
+design-light,Light,Design,Fractional Designer - Need consistent design support? Our fractional designer can help refine product UX.,From $8000/mo,POPULAR,5,active
+growth-quick-audit,Quick Audit,Growth,UX Review - Rapid UX review identifying the most important areas for improvement.,From $3000,,1,active
