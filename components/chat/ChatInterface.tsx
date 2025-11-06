@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/firebase/auth-context';
 import { getUserSession, updateSessionMessages, updateSelectedServices } from '@/lib/firebase/sessions';
-import type { Message } from '@/lib/types/chat';
+import type { Message, Package } from '@/lib/types/chat';
 import { useAnonymousChat } from '@/hooks/useAnonymousChat';
 import { mockQuestions } from '@/lib/mock-data';
 import { MessageBubble } from './MessageBubble';
@@ -40,7 +40,7 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
   const [currentStreamContent, setCurrentStreamContent] = useState('');
   const authInitializedRef = useRef(false);
   // Tool UI state (authenticated)
-  const [toolPackages, setToolPackages] = useState<Array<{ id: string; name: string; description: string; category: string }>>([]);
+  const [toolPackages, setToolPackages] = useState<Package[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [showContactFormUI, setShowContactFormUI] = useState(false);
   const [contactName, setContactName] = useState('');

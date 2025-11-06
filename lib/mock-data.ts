@@ -42,6 +42,9 @@ export const mockPackages: Package[] = [
     description:
       "We've got your workplace concierge. We help companies like yours achieve their mission.",
     cost: '$12,000/mo',
+    status: 'active',
+    created_at: new Date(),
+    updated_at: new Date(),
   },
   {
     id: 'pkg-2',
@@ -51,6 +54,9 @@ export const mockPackages: Package[] = [
     description:
       "We've got your workplace concierge. We help companies like yours achieve their mission.",
     cost: '$8,500/mo',
+    status: 'active',
+    created_at: new Date(),
+    updated_at: new Date(),
   },
   {
     id: 'pkg-3',
@@ -59,6 +65,9 @@ export const mockPackages: Package[] = [
     description:
       "We've got your workplace concierge. We help companies like yours achieve their mission.",
     cost: '$15,000/mo',
+    status: 'active',
+    created_at: new Date(),
+    updated_at: new Date(),
   },
   {
     id: 'pkg-4',
@@ -67,5 +76,8 @@ export const mockPackages: Package[] = [
     description:
       "We've got your workplace concierge. We help companies like yours achieve their mission.",
     cost: '$10,000/mo',
+    status: 'active',
+    created_at: new Date(),
+    updated_at: new Date(),
   },
 ];

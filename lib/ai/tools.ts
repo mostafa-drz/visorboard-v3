@@ -170,6 +170,9 @@ async function fetchPackagesByIds(packageIds: string[]): Promise<Array<{
   cost: string;
   tier?: string;
   service_type?: string;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
 }>> {
   const packages = [];
 
@@ -186,6 +189,9 @@ async function fetchPackagesByIds(packageIds: string[]): Promise<Array<{
           cost: data.cost,
           tier: data.tier,
           service_type: data.service_type,
+          status: data.status,
+          created_at: data.created_at?.toDate() || new Date(),
+          updated_at: data.updated_at?.toDate() || new Date(),
         });
       }
     } catch (error) {
