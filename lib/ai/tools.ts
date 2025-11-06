@@ -8,14 +8,16 @@ import { getUserProfileAdmin, updateUserProfileAdmin } from '@/lib/firebase/user
 /**
  * Tool: searchPackages
  *
- * Searches for service packages based on query and optional category.
- * Uses OpenAI Vector Store to retrieve relevant packages and returns structured data.
+ * Searches for service packages using hybrid RAG pattern:
+ * 1. Query Vector Store for semantic search → Get package IDs
+ * 2. Fetch full package data from Firestore → Get current pricing
+ * 3. Return complete packages with fresh data
  */
 export const searchPackages = tool({
   description: 'Search for service packages based on user needs and preferences. Use this when the user asks about services, packages, or solutions. Returns structured package data to display as cards.',
   inputSchema: z.object({
     query: z.string().describe('The search query describing what the user is looking for'),
-    category: z.string().optional().describe('Optional category filter (e.g., "freelance-fractional", "ai-assistants", "tool-implementation")'),
+    category: z.string().optional().describe('Optional category filter (e.g., "GTM", "Design", "Product", "Finance")'),
   }),
   execute: async ({ query, category }) => {
     try {
@@ -27,10 +29,10 @@ export const searchPackages = tool({
           // Create a temporary thread for vector search
           const thread = await openaiClient.beta.threads.create();
 
-          // Construct search query
+          // Construct search query - ask for package IDs
           const searchQuery = category
-            ? `Find service packages in the "${category}" category that match: ${query}. Return a structured list with: package name, description, category, and pricing/tier information.`
-            : `Find service packages that match: ${query}. Return a structured list with: package name, description, category, and pricing/tier information.`;
+            ? `Search for service packages in the "${category}" category that match this need: ${query}.\n\nReturn ONLY the package IDs (the ID field from each package), one per line. Return up to 5 most relevant package IDs.`
+            : `Search for service packages that match this need: ${query}.\n\nReturn ONLY the package IDs (the ID field from each package), one per line. Return up to 5 most relevant package IDs.`;
 
           // Add query message
           await openaiClient.beta.threads.messages.create(thread.id, {
@@ -41,7 +43,7 @@ export const searchPackages = tool({
           // Create a temporary assistant with file_search enabled
           const assistant = await openaiClient.beta.assistants.create({
             model: 'gpt-4o-mini',
-            instructions: 'You are a service package search assistant. Extract relevant service packages from the knowledge base and return them in a clear, structured format. Include: name, description, category, and price/tier if available.',
+            instructions: 'You are a service package search assistant. Search the knowledge base for relevant packages and return ONLY their IDs (from the ID field), one per line. Do not include any other text or explanation.',
             tools: [{ type: 'file_search' }],
             tool_resources: {
               file_search: {
@@ -68,16 +70,21 @@ export const searchPackages = tool({
               const responseText = assistantMessage.content[0].text.value;
               console.log('[searchPackages] Vector Store response:', responseText);
 
-              // Parse the LLM response to extract structured packages
-              // The LLM should return packages in a structured format
-              const packages = parsePackagesFromResponse(responseText, category);
+              // Extract package IDs from response
+              const packageIds = extractPackageIds(responseText);
+              console.log('[searchPackages] Extracted package IDs:', packageIds);
 
               // Clean up: delete temporary assistant
               await openaiClient.beta.assistants.delete(assistant.id);
 
-              if (packages.length > 0) {
-                console.log('[searchPackages] Found', packages.length, 'packages via RAG');
-                return { packages };
+              if (packageIds.length > 0) {
+                // Fetch full package data from Firestore
+                const packages = await fetchPackagesByIds(packageIds);
+                console.log('[searchPackages] Found', packages.length, 'packages from Firestore');
+
+                if (packages.length > 0) {
+                  return { packages };
+                }
               }
             }
           }
@@ -131,91 +138,62 @@ export const searchPackages = tool({
 });
 
 /**
- * Parse packages from LLM response text
- * Attempts to extract structured package information
+ * Extract package IDs from LLM response
+ * Expects one ID per line from Vector Store search result
  */
-function parsePackagesFromResponse(responseText: string, categoryFilter?: string): Array<{
+function extractPackageIds(responseText: string): string[] {
+  const lines = responseText.split('\n');
+  const ids: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    // Match lines that look like package IDs (kebab-case with hyphens)
+    // Example: "gtm-email-marketing-setup"
+    if (trimmed && trimmed.match(/^[a-z0-9-]+$/)) {
+      ids.push(trimmed);
+    }
+  }
+
+  console.log('[extractPackageIds] Extracted', ids.length, 'package IDs');
+  return ids.slice(0, 5); // Limit to 5 results
+}
+
+/**
+ * Fetch packages from Firestore by their IDs
+ * Returns full package data with current pricing
+ */
+async function fetchPackagesByIds(packageIds: string[]): Promise<Array<{
   id: string;
   name: string;
   description: string;
   category: string;
-}> {
-  const packages: Array<{ id: string; name: string; description: string; category: string }> = [];
+  cost: string;
+  tier?: string;
+  service_type?: string;
+}>> {
+  const packages = [];
 
-  try {
-    // Try to extract structured data from the response
-    // Look for common patterns like:
-    // 1. Package Name: ... Description: ... Category: ...
-    // 2. Numbered lists
-    // 3. Bullet points with package info
-
-    // Simple pattern matching (can be improved with more sophisticated parsing)
-    const lines = responseText.split('\n');
-    let currentPackage: { name?: string; description?: string; category?: string } | null = null;
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-
-      // Look for package names (often start with numbers, bullets, or bold markers)
-      const nameMatch = trimmed.match(/^(?:\d+\.|[-*]|\*\*)\s*(.+?)(?:\*\*)?(?:\s*[-:]\s*(.+))?$/);
-
-      if (nameMatch) {
-        if (currentPackage && currentPackage.name) {
-          packages.push({
-            id: `pkg-${Date.now()}-${packages.length}`,
-            name: currentPackage.name,
-            description: currentPackage.description || currentPackage.name,
-            category: currentPackage.category || categoryFilter || 'general',
-          });
-        }
-
-        currentPackage = {
-          name: nameMatch[1].trim(),
-          description: nameMatch[2]?.trim() || '',
-          category: categoryFilter || detectCategory(nameMatch[1]),
-        };
-      } else if (currentPackage && trimmed.length > 20) {
-        // Continuation of description
-        currentPackage.description += (currentPackage.description ? ' ' : '') + trimmed;
+  for (const id of packageIds) {
+    try {
+      const doc = await adminDb.collection('packages').doc(id).get();
+      if (doc.exists && doc.data()?.status === 'active') {
+        const data = doc.data()!;
+        packages.push({
+          id: doc.id,
+          name: data.name,
+          description: data.description,
+          category: data.category,
+          cost: data.cost,
+          tier: data.tier,
+          service_type: data.service_type,
+        });
       }
+    } catch (error) {
+      console.error(`[fetchPackagesByIds] Error fetching package ${id}:`, error);
     }
-
-    // Add last package
-    if (currentPackage && currentPackage.name) {
-      packages.push({
-        id: `pkg-${Date.now()}-${packages.length}`,
-        name: currentPackage.name,
-        description: currentPackage.description || currentPackage.name,
-        category: currentPackage.category || categoryFilter || 'general',
-      });
-    }
-
-    console.log('[parsePackagesFromResponse] Parsed', packages.length, 'packages');
-  } catch (parseError) {
-    console.error('[parsePackagesFromResponse] Parse error:', parseError);
   }
 
   return packages;
-}
-
-/**
- * Detect category from package name
- */
-function detectCategory(name: string): string {
-  const lower = name.toLowerCase();
-
-  if (lower.includes('ai') || lower.includes('assistant') || lower.includes('bot') || lower.includes('automation')) {
-    return 'ai-assistants';
-  }
-  if (lower.includes('fractional') || lower.includes('freelance') || lower.includes('cto') || lower.includes('consultant')) {
-    return 'freelance-fractional';
-  }
-  if (lower.includes('dashboard') || lower.includes('tool') || lower.includes('implementation') || lower.includes('integration')) {
-    return 'tool-implementation';
-  }
-
-  return 'general';
 }
 
 /**
