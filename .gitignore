@@ -43,3 +43,6 @@ next-env.d.ts
 
 # project management
 .tickets/**
+
+# temporary generated files
+.temp/
