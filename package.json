@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "convert:csvs": "tsx scripts/convert-csvs-to-universal.ts",
-    "seed:packages": "tsx scripts/seed-packages.ts"
+    "seed:packages": "tsx scripts/seed-packages.ts",
+    "export:vector-store": "tsx scripts/export-vector-store.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.59",
