@@ -27,8 +27,13 @@ function parseFAQMarkdown(content: string): FAQItem[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     
-    // Skip title and empty lines
-    if (line.startsWith('#') || line === '') {
+    // Skip empty lines
+    if (line === '') {
+      continue;
+    }
+    
+    // Skip main title (single #)
+    if (line === '#' || line.startsWith('# ') && !line.startsWith('## ')) {
       continue;
     }
     
@@ -123,7 +128,7 @@ export function FAQ({ items, title = 'FAQs', className }: FAQProps) {
                   <span className="flex-1 text-lg font-bold text-foreground">
                     {item.question}
                   </span>
-                  <div className="flex-shrink-0">
+                  <div className="shrink-0">
                     {isExpanded ? (
                       <ChevronUp className="h-5 w-5 text-muted-foreground" />
                     ) : (
