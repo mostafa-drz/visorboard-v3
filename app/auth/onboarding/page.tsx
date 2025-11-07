@@ -70,8 +70,8 @@ export default function OnboardingPage() {
       // Clear localStorage
       localStorage.removeItem(STORAGE_KEY);
 
-      // Redirect to home
-      router.push('/');
+      // Redirect to chat
+      router.push('/chat');
     } catch (error) {
       console.error('Onboarding error:', error);
       setError('Failed to complete onboarding. Please try again.');

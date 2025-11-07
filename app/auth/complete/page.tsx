@@ -51,8 +51,8 @@ export default function AuthCompletePage() {
             // New user - go to onboarding first
             router.push('/auth/onboarding');
           } else {
-            // Existing user - go to home
-            router.push('/');
+            // Existing user - go to chat
+            router.push('/chat');
           }
         }, 2000);
       } catch (error: unknown) {
