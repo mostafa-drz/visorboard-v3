@@ -204,15 +204,12 @@ export default function PackagesPage() {
               <button
                 key={category}
                 onClick={() => setSelectedCategory(category)}
-                className={`flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
+                className={`rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
                   selectedCategory === category
                     ? 'border-foreground bg-foreground text-background'
-                    : 'border-border bg-background text-foreground hover:bg-accent'
+                    : 'border-border bg-background text-foreground hover:border-foreground/50'
                 }`}
               >
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-current text-xs">
-                  ⊕
-                </span>
                 {category}
               </button>
             ))}
@@ -220,7 +217,7 @@ export default function PackagesPage() {
 
           {/* Category Title */}
           <h1 className="mb-8 text-4xl font-bold">
-            {selectedCategory === 'All' ? 'All Packages' : selectedCategory}
+            {selectedCategory === 'All' ? 'Product/Design Page' : selectedCategory}
           </h1>
 
           {/* Loading State */}
