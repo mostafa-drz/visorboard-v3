@@ -206,20 +206,20 @@ export default function Home() {
                 <button
                   key={pkg.id}
                   onClick={() => router.push(`/chat?q=${encodeURIComponent(`Tell me about ${pkg.name}`)}`)}
-                  className="group rounded-lg border border-border bg-card p-6 text-left transition-all hover:border-foreground hover:shadow-md"
+                  className="group rounded-lg border border-border bg-card p-6 md:p-8 text-left transition-all hover:border-foreground hover:shadow-md"
                 >
                   {pkg.tier && (
-                    <Badge variant="default" className="mb-3 bg-primary hover:bg-primary/90">
+                    <Badge variant="default" className="mb-4 bg-primary hover:bg-primary/90">
                       {pkg.tier}
                     </Badge>
                   )}
-                  <h3 className="font-semibold group-hover:text-primary">{pkg.name}</h3>
-                  <p className="mt-2 text-xs text-muted-foreground uppercase">{pkg.category}</p>
-                  <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+                  <h3 className="text-lg font-semibold group-hover:text-primary">{pkg.name}</h3>
+                  <p className="mt-2 text-xs text-muted-foreground uppercase tracking-wide">{pkg.category}</p>
+                  <p className="mt-3 text-base text-muted-foreground line-clamp-2 leading-relaxed">
                     {pkg.description}
                   </p>
                   {pkg.cost && (
-                    <p className="mt-3 text-sm font-medium text-foreground">{pkg.cost}</p>
+                    <p className="mt-4 text-base font-medium text-foreground">{pkg.cost}</p>
                   )}
                 </button>
               ))}

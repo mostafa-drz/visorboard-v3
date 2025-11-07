@@ -168,7 +168,7 @@ export default function ContactPage() {
               <div className="grid gap-6 md:grid-cols-3">
                 <Card className="p-6 md:p-8">
                   <h3 className="mb-2 font-semibold text-foreground">Become an Advisor</h3>
-                  <p className="mb-4 text-sm text-muted-foreground">
+                  <p className="mb-4 text-base text-muted-foreground leading-relaxed">
                     Join our network of expert advisors and help shape the future of business.
                   </p>
                   <Button
