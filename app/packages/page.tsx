@@ -149,7 +149,7 @@ const MOCK_PACKAGES: Package[] = MOCK_PACKAGES_BASE.map((pkg) => ({
 }));
 
 export default function PackagesPage() {
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(['All']);
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [loading, setLoading] = useState(true);
@@ -179,10 +179,32 @@ export default function PackagesPage() {
   // Extract unique categories from packages dynamically
   const categories = ['All', ...Array.from(new Set(packages.map((pkg) => pkg.category))).sort()];
 
-  // Filter packages by selected category
-  const filteredPackages = selectedCategory === 'All'
+  // Handle category toggle
+  const handleToggleCategory = (category: string) => {
+    setSelectedCategories((prev) => {
+      if (category === 'All') {
+        // If "All" is clicked, toggle it - if it's selected, deselect everything; if not, select only "All"
+        return prev.includes('All') ? [] : ['All'];
+      } else {
+        // Remove "All" if a specific category is selected
+        const withoutAll = prev.filter((c) => c !== 'All');
+        if (withoutAll.includes(category)) {
+          // Deselect category
+          const newSelection = withoutAll.filter((c) => c !== category);
+          // If no categories selected, default to "All"
+          return newSelection.length === 0 ? ['All'] : newSelection;
+        } else {
+          // Select category
+          return [...withoutAll, category];
+        }
+      }
+    });
+  };
+
+  // Filter packages by selected categories
+  const filteredPackages = selectedCategories.includes('All')
     ? packages
-    : packages.filter((pkg) => pkg.category === selectedCategory);
+    : packages.filter((pkg) => selectedCategories.includes(pkg.category));
 
   const handleTogglePackage = (packageId: string) => {
     setSelectedPackages((prev) =>
@@ -203,9 +225,9 @@ export default function PackagesPage() {
             {categories.map((category) => (
               <button
                 key={category}
-                onClick={() => setSelectedCategory(category)}
+                onClick={() => handleToggleCategory(category)}
                 className={`rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
-                  selectedCategory === category
+                  selectedCategories.includes(category)
                     ? 'border-foreground bg-foreground text-background'
                     : 'border-border bg-background text-foreground hover:border-foreground/50'
                 }`}
@@ -217,7 +239,11 @@ export default function PackagesPage() {
 
           {/* Category Title */}
           <h1 className="mb-8 text-4xl font-bold">
-            {selectedCategory === 'All' ? 'Product/Design Page' : selectedCategory}
+            {selectedCategories.includes('All') || selectedCategories.length === 0
+              ? 'Product/Design Page'
+              : selectedCategories.length === 1
+                ? selectedCategories[0]
+                : `${selectedCategories.join(', ')}`}
           </h1>
 
           {/* Loading State */}
