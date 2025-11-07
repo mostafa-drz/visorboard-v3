@@ -178,10 +178,10 @@ export default function Home() {
       </main>
 
       {/* Browse Packages Section */}
-      <section className="border-t border-border bg-background py-16">
+      <section className="border-t border-border bg-background py-20 md:py-24">
         <div className="mx-auto max-w-7xl px-6">
-          <div className="mb-8 flex items-center justify-between">
-            <h2 className="text-2xl font-semibold">Browse our packages</h2>
+          <div className="mb-12 flex items-center justify-between">
+            <h2 className="text-3xl font-semibold tracking-tight">Browse our packages</h2>
             <button
               onClick={() => router.push('/packages')}
               className="text-sm text-primary hover:underline"
@@ -233,14 +233,14 @@ export default function Home() {
       </section>
 
       {/* Testimonials Section */}
-      <section className="border-t border-border bg-background py-16">
+      <section className="border-t border-border bg-background py-20 md:py-24">
         <div className="mx-auto max-w-7xl px-6">
           <Testimonials />
         </div>
       </section>
 
       {/* FAQ Section */}
-      <section className="border-t border-border bg-background py-16">
+      <section className="border-t border-border bg-background py-20 md:py-24">
         <div className="mx-auto max-w-7xl px-6">
           <FAQ />
         </div>
