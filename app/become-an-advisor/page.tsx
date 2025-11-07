@@ -57,19 +57,19 @@ export default function BecomeAnAdvisorPage() {
             </div>
 
             {becomeAdvisorContent.features && (
-              <Card className="p-6 md:p-8">
+              <Card className="p-8 md:p-10">
                 <CardHeader>
-                  <CardTitle className="text-2xl">Benefits of Being an Advisor</CardTitle>
+                  <CardTitle className="text-2xl font-semibold">Benefits of Being an Advisor</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="mt-4">
                   <FeatureGrid features={becomeAdvisorContent.features} columns={2} />
                 </CardContent>
               </Card>
             )}
 
-            <Card className="p-6 md:p-8">
+            <Card className="p-8 md:p-10">
               <CardHeader>
-                <CardTitle className="text-2xl">Apply Now</CardTitle>
+                <CardTitle className="text-2xl font-semibold">Apply Now</CardTitle>
               </CardHeader>
               <CardContent>
                 {submitted ? (

@@ -34,30 +34,30 @@ export default function ReviseVenturesPage() {
               {offerSection && <ContentSection section={offerSection} />}
             </div>
 
-            <Card className="p-6 md:p-8">
+            <Card className="p-8 md:p-10">
               <CardHeader>
-                <CardTitle className="text-2xl">
+                <CardTitle className="text-2xl font-semibold">
                   {reviseVenturesContent.sections.find((s) => s.id === 'for-entrepreneurs')?.title}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <p className="text-muted-foreground">
+              <CardContent className="mt-4 space-y-6">
+                <p className="text-muted-foreground leading-relaxed">
                   {reviseVenturesContent.sections.find((s) => s.id === 'for-entrepreneurs')?.content}
                 </p>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Card className="p-6">
-                    <h3 className="mb-2 text-lg font-semibold text-foreground">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <Card className="p-6 md:p-8">
+                    <h3 className="mb-3 text-lg font-semibold text-foreground">
                       {reviseVenturesContent.sections.find((s) => s.id === 'investment-criteria')?.title}
                     </h3>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-base text-muted-foreground leading-relaxed">
                       {reviseVenturesContent.sections.find((s) => s.id === 'investment-criteria')?.content}
                     </p>
                   </Card>
-                  <Card className="p-6">
-                    <h3 className="mb-2 text-lg font-semibold text-foreground">
+                  <Card className="p-6 md:p-8">
+                    <h3 className="mb-3 text-lg font-semibold text-foreground">
                       {reviseVenturesContent.sections.find((s) => s.id === 'our-process')?.title}
                     </h3>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-base text-muted-foreground leading-relaxed">
                       {reviseVenturesContent.sections.find((s) => s.id === 'our-process')?.content}
                     </p>
                   </Card>
@@ -65,11 +65,11 @@ export default function ReviseVenturesPage() {
               </CardContent>
             </Card>
 
-            <Card className="p-6 md:p-8">
+            <Card className="p-8 md:p-10">
               <CardHeader>
-                <CardTitle className="text-2xl">Get in Touch</CardTitle>
+                <CardTitle className="text-2xl font-semibold">Get in Touch</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="mt-4 space-y-6">
                 <p className="text-muted-foreground">
                   Interested in learning more about Revise Ventures or discussing a potential investment? We'd
                   love to connect.

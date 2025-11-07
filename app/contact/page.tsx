@@ -52,23 +52,23 @@ export default function ContactPage() {
           />
 
           <div className="grid gap-8 md:grid-cols-2">
-            <Card className="p-6 md:p-8">
+            <Card className="p-8 md:p-10">
               <CardHeader>
-                <CardTitle className="text-2xl">Get in Touch</CardTitle>
+                <CardTitle className="text-2xl font-semibold">Get in Touch</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="mt-4 space-y-6">
                 {contactSections.map((section) => (
                   <div key={section.id}>
                     <h3 className="mb-2 font-semibold text-foreground">{section.title}</h3>
-                    <p className="text-sm text-muted-foreground">{section.content}</p>
+                    <p className="text-base text-muted-foreground leading-relaxed">{section.content}</p>
                   </div>
                 ))}
               </CardContent>
             </Card>
 
-            <Card className="p-6 md:p-8">
+            <Card className="p-8 md:p-10">
               <CardHeader>
-                <CardTitle className="text-2xl">Send us a Message</CardTitle>
+                <CardTitle className="text-2xl font-semibold">Send us a Message</CardTitle>
               </CardHeader>
               <CardContent>
                 {submitted ? (
@@ -160,13 +160,13 @@ export default function ContactPage() {
             </Card>
           </div>
 
-          <Card className="mt-8 p-6 md:p-8">
+          <Card className="mt-10 p-8 md:p-10">
             <CardHeader>
-              <CardTitle className="text-2xl">Other Ways to Connect</CardTitle>
+              <CardTitle className="text-2xl font-semibold">Other Ways to Connect</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="mt-4">
               <div className="grid gap-6 md:grid-cols-3">
-                <Card className="p-6">
+                <Card className="p-6 md:p-8">
                   <h3 className="mb-2 font-semibold text-foreground">Become an Advisor</h3>
                   <p className="mb-4 text-sm text-muted-foreground">
                     Join our network of expert advisors and help shape the future of business.
@@ -179,9 +179,9 @@ export default function ContactPage() {
                     Learn More <ArrowRight className="ml-1 h-4 w-4" />
                   </Button>
                 </Card>
-                <Card className="p-6">
+                <Card className="p-6 md:p-8">
                   <h3 className="mb-2 font-semibold text-foreground">Revise Ventures</h3>
-                  <p className="mb-4 text-sm text-muted-foreground">
+                  <p className="mb-4 text-base text-muted-foreground leading-relaxed">
                     Interested in investment opportunities? Learn more about our venture arm.
                   </p>
                   <Button
@@ -192,9 +192,9 @@ export default function ContactPage() {
                     Learn More <ArrowRight className="ml-1 h-4 w-4" />
                   </Button>
                 </Card>
-                <Card className="p-6">
+                <Card className="p-6 md:p-8">
                   <h3 className="mb-2 font-semibold text-foreground">Our Story</h3>
-                  <p className="mb-4 text-sm text-muted-foreground">
+                  <p className="mb-4 text-base text-muted-foreground leading-relaxed">
                     Learn more about Visorboard and our mission to help businesses grow.
                   </p>
                   <Button

@@ -29,21 +29,21 @@ export default function OurStoryPage() {
             ))}
 
             {ourStoryContent.features && (
-              <Card className="p-6 md:p-8">
+              <Card className="p-8 md:p-10">
                 <CardHeader>
-                  <CardTitle className="text-2xl">Our Values</CardTitle>
+                  <CardTitle className="text-2xl font-semibold">Our Values</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="mt-4">
                   <FeatureGrid features={ourStoryContent.features} columns={2} />
                 </CardContent>
               </Card>
             )}
 
-            <Card className="p-6 md:p-8">
+            <Card className="p-8 md:p-10">
               <CardHeader>
-                <CardTitle className="text-2xl">Join Us</CardTitle>
+                <CardTitle className="text-2xl font-semibold">Join Us</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="mt-4 space-y-6">
                 <p className="text-muted-foreground">
                   We're always looking for talented individuals to join our mission. Whether you're interested
                   in becoming an advisor, partner, or team member, we'd love to hear from you.
