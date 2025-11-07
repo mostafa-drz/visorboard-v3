@@ -17,13 +17,13 @@ export default function OurStoryPage() {
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="mx-auto w-full max-w-4xl px-6 py-16">
+        <div className="mx-auto w-full max-w-4xl px-6 py-20 md:py-24">
           <PageHeader
             title="Our Story"
             description="Building the future of workplace concierge services"
           />
 
-          <div className="space-y-8">
+          <div className="space-y-10">
             {ourStoryContent.sections.map((section) => (
               <ContentSection key={section.id} section={section} />
             ))}

@@ -43,7 +43,7 @@ export default function BecomeAnAdvisorPage() {
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="mx-auto w-full max-w-4xl px-6 py-16">
+        <div className="mx-auto w-full max-w-4xl px-6 py-20 md:py-24">
           <PageHeader
             title="Become an Advisor"
             description="Join our network of expert advisors and help shape the future of business"

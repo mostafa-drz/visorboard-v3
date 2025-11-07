@@ -18,7 +18,7 @@ export default function ReviseVenturesPage() {
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="mx-auto w-full max-w-4xl px-6 py-16">
+        <div className="mx-auto w-full max-w-4xl px-6 py-20 md:py-24">
           <PageHeader
             title="Revise Ventures"
             description="Our investment arm supporting innovative startups and entrepreneurs"

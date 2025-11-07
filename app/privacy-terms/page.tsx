@@ -15,7 +15,7 @@ export default function PrivacyTermsPage() {
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="mx-auto w-full max-w-4xl px-6 py-16">
+        <div className="mx-auto w-full max-w-4xl px-6 py-20 md:py-24">
           <PageHeader
             title="Privacy & Terms"
             description="Your privacy is important to us. This page outlines our privacy policy and terms of service."
