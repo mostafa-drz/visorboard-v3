@@ -206,6 +206,38 @@ export default function PackagesPage() {
     ? packages
     : packages.filter((pkg) => selectedCategories.includes(pkg.category));
 
+  // Extract subcategory from description (text before first " - ")
+  const getSubcategory = (description: string): string => {
+    const match = description.match(/^([^-]+?)\s*-\s*/);
+    return match ? match[1].trim() : 'Other';
+  };
+
+  // Group packages by category, then by subcategory
+  const groupedPackages = filteredPackages.reduce((acc, pkg) => {
+    const category = pkg.category;
+    const subcategory = getSubcategory(pkg.description);
+
+    if (!acc[category]) {
+      acc[category] = {};
+    }
+    if (!acc[category][subcategory]) {
+      acc[category][subcategory] = [];
+    }
+    acc[category][subcategory].push(pkg);
+    return acc;
+  }, {} as Record<string, Record<string, Package[]>>);
+
+  // Get sorted categories (maintain order: Product, Design, Growth, etc.)
+  const sortedCategories = Object.keys(groupedPackages).sort((a, b) => {
+    const order = ['Product', 'Design', 'Growth', 'Scale', 'Marketing', 'Brand'];
+    const indexA = order.indexOf(a);
+    const indexB = order.indexOf(b);
+    if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+    if (indexA === -1) return 1;
+    if (indexB === -1) return -1;
+    return indexA - indexB;
+  });
+
   const handleTogglePackage = (packageId: string) => {
     setSelectedPackages((prev) =>
       prev.includes(packageId)
@@ -256,15 +288,41 @@ export default function PackagesPage() {
               <p className="text-destructive">{error}</p>
             </div>
           ) : filteredPackages.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredPackages.map((pkg) => (
-                <PackageCard
-                  key={pkg.id}
-                  package={pkg}
-                  selected={selectedPackages.includes(pkg.id)}
-                  onToggle={() => handleTogglePackage(pkg.id)}
-                />
-              ))}
+            <div className="space-y-12">
+              {sortedCategories.map((category) => {
+                const subcategories = Object.keys(groupedPackages[category]);
+                return (
+                  <div key={category} className="space-y-8">
+                    {/* Category Heading */}
+                    <h2 className="text-3xl font-bold">{category}</h2>
+
+                    {/* Subcategory Sections */}
+                    {subcategories.map((subcategory) => {
+                      const subcategoryPackages = groupedPackages[category][subcategory];
+                      return (
+                        <div key={subcategory} className="space-y-4">
+                          {/* Subcategory Heading */}
+                          <h3 className="text-xl font-semibold text-muted-foreground">
+                            {subcategory}
+                          </h3>
+
+                          {/* Package Grid */}
+                          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            {subcategoryPackages.map((pkg) => (
+                              <PackageCard
+                                key={pkg.id}
+                                package={pkg}
+                                selected={selectedPackages.includes(pkg.id)}
+                                onToggle={() => handleTogglePackage(pkg.id)}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <div className="flex h-64 items-center justify-center">
