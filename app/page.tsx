@@ -98,20 +98,20 @@ export default function Home() {
       </div>
 
       {/* Hero Section */}
-      <main className="flex flex-1 flex-col items-center justify-center px-6 py-20">
+      <main className="flex flex-1 flex-col items-center justify-center px-6 py-24 md:py-32">
         <div className="w-full max-w-3xl text-center">
-          <h1 className="text-5xl font-bold tracking-tight text-foreground">
+          <h1 className="text-5xl font-semibold tracking-tight text-foreground md:text-6xl lg:text-7xl">
             How can we help you grow?
           </h1>
-          <p className="mt-4 text-lg text-muted-foreground">
+          <p className="mt-6 text-xl text-muted-foreground md:text-2xl leading-relaxed">
             We&apos;re your workplace concierge. We help companies
             <br />
             like yours achieve their mission.
           </p>
 
           {/* Search Input Container */}
-          <div className="mt-12">
-            <Card className="relative border-2 border-border bg-card p-6 shadow-sm">
+          <div className="mt-16">
+              <Card className="relative border-2 border-border bg-card p-8 shadow-sm">
               {/* Main Input Row */}
               <div className="flex items-center gap-4">
                 <Input

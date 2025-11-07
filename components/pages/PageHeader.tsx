@@ -13,12 +13,14 @@ interface PageHeaderProps {
  */
 export function PageHeader({ title, description, className }: PageHeaderProps) {
   return (
-    <header className={cn('mb-12 text-center', className)}>
-      <h1 className="text-4xl font-bold tracking-tight text-foreground md:text-5xl">
+    <header className={cn('mb-16 text-center', className)}>
+      <h1 className="text-5xl font-semibold tracking-tight text-foreground md:text-6xl">
         {title}
       </h1>
       {description && (
-        <p className="mt-4 text-lg text-muted-foreground md:text-xl">{description}</p>
+        <p className="mt-6 text-xl text-muted-foreground md:text-2xl leading-relaxed">
+          {description}
+        </p>
       )}
     </header>
   );
