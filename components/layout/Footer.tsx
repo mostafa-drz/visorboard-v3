@@ -40,7 +40,7 @@ export function Footer() {
     router.push(`/packages?categories=${encodeURIComponent(categoryParam)}`);
   };
 
-  // Get combined categories for footer display
+  // Get combined categories for footer display (limited to top 5)
   const getCombinedCategories = (): Array<{ label: string; categories: string[] }> => {
     const combined: Array<{ label: string; categories: string[] }> = [];
     
@@ -72,7 +72,8 @@ export function Footer() {
       }
     });
     
-    return combined;
+    // Return only top 5 categories
+    return combined.slice(0, 5);
   };
 
   const combinedCategories = getCombinedCategories();
