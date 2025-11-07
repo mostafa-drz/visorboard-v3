@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
+import { Footer } from '@/components/layout/Footer';
 import { PackageCard } from '@/components/chat/PackageCard';
 import { Button } from '@/components/ui/button';
 import { Package } from '@/lib/types/chat';
@@ -148,7 +150,8 @@ const MOCK_PACKAGES: Package[] = MOCK_PACKAGES_BASE.map((pkg) => ({
   updated_at: new Date(),
 }));
 
-export default function PackagesPage() {
+function PackagesPageContent() {
+  const searchParams = useSearchParams();
   const [selectedCategories, setSelectedCategories] = useState<string[]>(['All']);
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
@@ -175,6 +178,21 @@ export default function PackagesPage() {
 
     fetchPackages();
   }, []);
+
+  // Read URL search params and set category filters
+  useEffect(() => {
+    const categoriesParam = searchParams.get('categories');
+    if (categoriesParam) {
+      try {
+        const categories = decodeURIComponent(categoriesParam).split(',').filter(Boolean);
+        if (categories.length > 0) {
+          setSelectedCategories(categories);
+        }
+      } catch (err) {
+        console.error('Error parsing categories from URL:', err);
+      }
+    }
+  }, [searchParams]);
 
   // Extract unique categories from packages dynamically
   const categories = ['All', ...Array.from(new Set(packages.map((pkg) => pkg.category))).sort()];
@@ -349,6 +367,24 @@ export default function PackagesPage() {
           </Button>
         </div>
       )}
+
+      <Footer />
     </div>
+  );
+}
+
+export default function PackagesPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-screen flex-col bg-background">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </main>
+        <Footer />
+      </div>
+    }>
+      <PackagesPageContent />
+    </Suspense>
   );
 }
