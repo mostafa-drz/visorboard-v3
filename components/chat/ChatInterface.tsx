@@ -544,7 +544,21 @@ export function ChatInterface({ initialQuery }: ChatInterfaceProps) {
       <div className="flex-1 overflow-y-auto px-6 py-8">
         <div className="mx-auto max-w-3xl space-y-6">
           {state.messages.map((message) => (
-            <MessageBubble key={message.id} message={message} />
+            <div key={message.id}>
+              <MessageBubble message={message} />
+              {/* Show signup button after the mocked response message */}
+              {message.role === 'assistant' &&
+               message.content.includes('Sign up to get real AI-powered recommendations') && (
+                <div className="mt-4 flex justify-start pl-11">
+                  <Button
+                    onClick={() => window.location.href = '/auth/signup'}
+                    className="rounded-full"
+                  >
+                    Sign Up for Free
+                  </Button>
+                </div>
+              )}
+            </div>
           ))}
 
           {/* Quick Reply Buttons */}
