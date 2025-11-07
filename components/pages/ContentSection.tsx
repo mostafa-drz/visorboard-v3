@@ -17,13 +17,13 @@ export function ContentSection({ section, className }: ContentSectionProps) {
     if (Array.isArray(section.content)) {
       if (section.type === 'list') {
         return (
-          <ul className="space-y-2 text-muted-foreground" role="list">
+          <ul className="space-y-3 text-muted-foreground" role="list">
             {section.content.map((item, index) => (
               <li key={index} className="flex items-start gap-3">
-                <span className="mt-1 text-foreground" aria-hidden="true">
+                <span className="mt-1.5 text-foreground" aria-hidden="true">
                   •
                 </span>
-                <span>{item}</span>
+                <span className="leading-relaxed">{item}</span>
               </li>
             ))}
           </ul>
@@ -31,17 +31,17 @@ export function ContentSection({ section, className }: ContentSectionProps) {
       }
       // Handle text arrays that may contain bullet points
       return (
-        <div className="space-y-3 text-muted-foreground">
+        <div className="space-y-4 text-muted-foreground">
           {section.content.map((paragraph, index) => {
             // Check if paragraph starts with bullet point
             if (paragraph.trim().startsWith('•')) {
               return (
                 <ul key={index} className="ml-6 list-disc space-y-2">
-                  <li>{paragraph.replace('•', '').trim()}</li>
+                  <li className="leading-relaxed">{paragraph.replace('•', '').trim()}</li>
                 </ul>
               );
             }
-            return <p key={index}>{paragraph}</p>;
+            return <p key={index} className="leading-relaxed">{paragraph}</p>;
           })}
         </div>
       );
@@ -50,11 +50,11 @@ export function ContentSection({ section, className }: ContentSectionProps) {
   };
 
   return (
-    <Card className={cn('p-6 md:p-8', className)}>
+    <Card className={cn('p-8 md:p-10', className)}>
       <CardHeader>
-        <CardTitle className="text-2xl">{section.title}</CardTitle>
+        <CardTitle className="text-2xl font-semibold">{section.title}</CardTitle>
       </CardHeader>
-      <CardContent>{renderContent()}</CardContent>
+      <CardContent className="mt-4">{renderContent()}</CardContent>
     </Card>
   );
 }

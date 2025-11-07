@@ -21,7 +21,7 @@ export default function PrivacyTermsPage() {
             description="Your privacy is important to us. This page outlines our privacy policy and terms of service."
           />
 
-          <div className="space-y-6">
+          <div className="space-y-8">
             {privacyTermsContent.sections.map((section) => (
               <ContentSection key={section.id} section={section} />
             ))}
