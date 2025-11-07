@@ -251,6 +251,27 @@ export const reviseVenturesContent: PageContent = {
         'Long-term partnership approach',
       ],
     },
+    {
+      id: 'for-entrepreneurs',
+      title: 'For Entrepreneurs',
+      type: 'text',
+      content:
+        'If you\'re building an innovative startup and looking for strategic investors who can provide more than just capital, we\'d love to hear from you.',
+    },
+    {
+      id: 'investment-criteria',
+      title: 'Investment Criteria',
+      type: 'text',
+      content:
+        'We look for companies with strong founding teams, clear product-market fit, and the potential to scale significantly. We\'re particularly interested in businesses that align with our mission of making expertise and resources more accessible.',
+    },
+    {
+      id: 'our-process',
+      title: 'Our Process',
+      type: 'text',
+      content:
+        'We take a collaborative approach to investing. After an initial review, we\'ll schedule a meeting to learn more about your vision, team, and business. If there\'s mutual interest, we\'ll work together to structure an investment that supports your growth.',
+    },
   ],
 };
 
