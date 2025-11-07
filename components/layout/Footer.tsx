@@ -83,13 +83,13 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-6 py-16 md:py-20">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           {/* Left Section - Branding */}
-          <div className="space-y-4">
+          <div className="space-y-5">
             <Logo />
             <div>
-              <p className="text-lg font-bold text-foreground">visorboard is your</p>
-              <p className="text-lg font-bold text-foreground">workplace concierge.</p>
+              <p className="text-xl font-semibold text-foreground leading-tight">visorboard is your</p>
+              <p className="text-xl font-semibold text-foreground leading-tight">workplace concierge.</p>
             </div>
-            <div className="pt-4 text-sm text-muted-foreground">
+            <div className="pt-6 text-base text-muted-foreground">
               <span>© Visorboard inc.</span>
               <button
                 onClick={() => router.push('/privacy-terms')}

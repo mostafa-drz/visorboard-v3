@@ -120,15 +120,15 @@ export default function Home() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleStartChat()}
-                  className="h-14 flex-1 border-0 text-base shadow-none focus-visible:ring-0 px-4"
+                  className="h-16 flex-1 border-0 text-lg shadow-none focus-visible:ring-0 px-5"
                 />
                 <Button
                   size="icon"
-                  className="h-14 w-14 shrink-0 rounded-full bg-foreground hover:bg-foreground/90"
+                  className="h-16 w-16 shrink-0 rounded-full bg-foreground hover:bg-foreground/90"
                   onClick={handleStartChat}
                   disabled={!query.trim()}
                 >
-                  <ArrowUp className="h-6 w-6" />
+                  <ArrowUp className="h-7 w-7" />
                 </Button>
               </div>
 
