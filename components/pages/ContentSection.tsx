@@ -17,7 +17,7 @@ export function ContentSection({ section, className }: ContentSectionProps) {
     if (Array.isArray(section.content)) {
       if (section.type === 'list') {
         return (
-          <ul className="space-y-2 text-muted-foreground">
+          <ul className="space-y-2 text-muted-foreground" role="list">
             {section.content.map((item, index) => (
               <li key={index} className="flex items-start gap-3">
                 <span className="mt-1 text-foreground" aria-hidden="true">
@@ -29,11 +29,20 @@ export function ContentSection({ section, className }: ContentSectionProps) {
           </ul>
         );
       }
+      // Handle text arrays that may contain bullet points
       return (
         <div className="space-y-3 text-muted-foreground">
-          {section.content.map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
+          {section.content.map((paragraph, index) => {
+            // Check if paragraph starts with bullet point
+            if (paragraph.trim().startsWith('•')) {
+              return (
+                <ul key={index} className="ml-6 list-disc space-y-2">
+                  <li>{paragraph.replace('•', '').trim()}</li>
+                </ul>
+              );
+            }
+            return <p key={index}>{paragraph}</p>;
+          })}
         </div>
       );
     }
