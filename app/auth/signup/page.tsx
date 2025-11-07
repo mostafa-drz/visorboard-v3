@@ -89,11 +89,11 @@ export default function SignupPage() {
           </div>
 
           {/* Help Box */}
-          <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-            <p className="text-sm font-medium text-blue-900 mb-2">
+          <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
+            <p className="text-sm font-medium text-foreground mb-2">
               Can&apos;t find the email?
             </p>
-            <ul className="text-sm text-blue-800 space-y-1">
+            <ul className="text-sm text-muted-foreground space-y-1">
               <li>• Check your spam/junk folder</li>
               <li>• Check promotions tab (Gmail)</li>
               <li>• Wait 2-3 minutes for delivery</li>
@@ -104,7 +104,7 @@ export default function SignupPage() {
           <div className="text-center">
             <button
               onClick={() => router.push('/')}
-              className="text-sm text-blue-600 hover:underline"
+              className="text-sm text-primary hover:underline"
             >
               Return to home
             </button>

@@ -9,7 +9,14 @@ import { Testimonials } from '@/components/testimonials/Testimonials';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ArrowUp, ChevronDown, Play, Trophy } from 'lucide-react';
 import { getAllPackages } from '@/lib/firebase/packages';
 import type { Package } from '@/lib/types/chat';
 
@@ -74,7 +81,7 @@ export default function Home() {
       <div className="border-b border-border bg-background">
         <div className="mx-auto max-w-7xl px-6 py-3">
           <div className="flex items-center justify-center gap-3 text-sm">
-            <Badge variant="default" className="bg-blue-600 hover:bg-blue-700">
+            <Badge variant="default" className="bg-primary hover:bg-primary/90">
               New
             </Badge>
             <span className="text-foreground">
@@ -82,7 +89,7 @@ export default function Home() {
             </span>
             <button
               onClick={() => router.push('/packages')}
-              className="text-blue-600 hover:underline"
+              className="text-primary hover:underline"
             >
               Browse →
             </button>
@@ -102,44 +109,70 @@ export default function Home() {
             like yours achieve their mission.
           </p>
 
-          {/* Search Input */}
+          {/* Search Input Container */}
           <div className="mt-12">
-            <div className="relative">
-              <Input
-                type="text"
-                placeholder="I need a frontend engineer to help with my fintech startup..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleStartChat()}
-                className="h-16 pr-16 text-base"
-              />
-              <Button
-                size="icon"
-                className="absolute right-2 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full"
-                onClick={handleStartChat}
-                disabled={!query.trim()}
-              >
-                <ArrowRight className="h-5 w-5" />
-              </Button>
-            </div>
-
-            {/* Category Dropdown */}
-            <div className="mt-4 flex items-center gap-3 text-sm">
-              <div className="relative">
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 pr-10 hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring appearance-none cursor-pointer"
-                  disabled={loading || categories.length === 0}
+            <Card className="relative border-2 border-border bg-card p-6 shadow-sm">
+              {/* Main Input Row */}
+              <div className="flex items-center gap-4">
+                <Input
+                  type="text"
+                  placeholder="I need a frontend engineer to help with my fintech startup..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleStartChat()}
+                  className="h-14 flex-1 border-0 text-base shadow-none focus-visible:ring-0 px-4"
+                />
+                <Button
+                  size="icon"
+                  className="h-14 w-14 shrink-0 rounded-full bg-foreground hover:bg-foreground/90"
+                  onClick={handleStartChat}
+                  disabled={!query.trim()}
                 >
-                  <option value="All Categories">All Categories</option>
-                  {categories.map(category => (
-                    <option key={category} value={category}>{category}</option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                  <ArrowUp className="h-6 w-6" />
+                </Button>
               </div>
-            </div>
+
+              {/* Filter Buttons Row */}
+              <div className="mt-4 flex items-center gap-3">
+                {/* Category Dropdown */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className="h-10 gap-2 rounded-full border-border bg-background px-4 hover:bg-accent"
+                      disabled={loading || categories.length === 0}
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      <span className="text-sm">{selectedCategory}</span>
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    <DropdownMenuItem onClick={() => setSelectedCategory('All Categories')}>
+                      All Categories
+                    </DropdownMenuItem>
+                    {categories.map((category) => (
+                      <DropdownMenuItem
+                        key={category}
+                        onClick={() => setSelectedCategory(category)}
+                      >
+                        {category}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* All Packages Button */}
+                <Button
+                  variant="outline"
+                  className="h-10 gap-2 rounded-full border-border bg-background px-4 hover:bg-accent"
+                  onClick={() => router.push('/packages')}
+                >
+                  <Trophy className="h-4 w-4" />
+                  <span className="text-sm">All Packages</span>
+                </Button>
+              </div>
+            </Card>
           </div>
         </div>
       </main>
@@ -151,7 +184,7 @@ export default function Home() {
             <h2 className="text-2xl font-semibold">Browse our packages</h2>
             <button
               onClick={() => router.push('/packages')}
-              className="text-sm text-blue-600 hover:underline"
+              className="text-sm text-primary hover:underline"
             >
               See all →
             </button>
@@ -176,11 +209,11 @@ export default function Home() {
                   className="group rounded-lg border border-border bg-card p-6 text-left transition-all hover:border-foreground hover:shadow-md"
                 >
                   {pkg.tier && (
-                    <Badge variant="default" className="mb-3 bg-blue-600 hover:bg-blue-700">
+                    <Badge variant="default" className="mb-3 bg-primary hover:bg-primary/90">
                       {pkg.tier}
                     </Badge>
                   )}
-                  <h3 className="font-semibold group-hover:text-blue-600">{pkg.name}</h3>
+                  <h3 className="font-semibold group-hover:text-primary">{pkg.name}</h3>
                   <p className="mt-2 text-xs text-muted-foreground uppercase">{pkg.category}</p>
                   <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
                     {pkg.description}

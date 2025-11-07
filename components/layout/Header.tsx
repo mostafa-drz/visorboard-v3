@@ -21,7 +21,7 @@ export function Header() {
   };
 
   return (
-    <header className="border-b border-border bg-background">
+    <header className="border-b border-border bg-foreground text-background">
       <div className="mx-auto max-w-7xl px-6 py-4">
         <div className="flex items-center justify-between">
           <button onClick={() => router.push('/')}>
