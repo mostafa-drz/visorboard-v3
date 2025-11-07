@@ -91,7 +91,12 @@ export function Footer() {
             </div>
             <div className="pt-4 text-sm text-muted-foreground">
               <span>© Visorboard inc.</span>
-              <span className="ml-2 underline">Privacy + Terms</span>
+              <button
+                onClick={() => router.push('/privacy-terms')}
+                className="ml-2 underline hover:text-foreground"
+              >
+                Privacy + Terms
+              </button>
             </div>
           </div>
 
@@ -127,22 +132,34 @@ export function Footer() {
             <h3 className="mb-4 text-sm font-medium text-muted-foreground">Company</h3>
             <ul className="space-y-2">
               <li>
-                <button className="text-sm font-bold text-foreground hover:underline">
+                <button
+                  onClick={() => router.push('/our-story')}
+                  className="text-sm font-bold text-foreground hover:underline"
+                >
                   Our Story
                 </button>
               </li>
               <li>
-                <button className="text-sm font-bold text-foreground hover:underline">
+                <button
+                  onClick={() => router.push('/become-an-advisor')}
+                  className="text-sm font-bold text-foreground hover:underline"
+                >
                   Become an Advisor
                 </button>
               </li>
               <li>
-                <button className="text-sm font-bold text-foreground hover:underline">
+                <button
+                  onClick={() => router.push('/revise-ventures')}
+                  className="text-sm font-bold text-foreground hover:underline"
+                >
                   Revise Ventures
                 </button>
               </li>
               <li>
-                <button className="text-sm font-bold text-foreground hover:underline">
+                <button
+                  onClick={() => router.push('/contact')}
+                  className="text-sm font-bold text-foreground hover:underline"
+                >
                   Contact Us
                 </button>
               </li>
