@@ -3,13 +3,19 @@
 import { useState } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
-import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/pages/PageHeader';
+import { ContentSection } from '@/components/pages/ContentSection';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { contactContent } from '@/lib/data/pages';
+import { CheckCircle2, ArrowRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function ContactPage() {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -33,165 +39,174 @@ export default function ContactPage() {
     });
   };
 
+  const contactSections = contactContent.sections;
+
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-4xl px-6 py-16">
-          <div className="mb-12 text-center">
-            <h1 className="text-5xl font-bold text-foreground">Contact Us</h1>
-            <p className="mt-4 text-xl text-muted-foreground">
-              We'd love to hear from you. Get in touch and we'll respond as soon as possible.
-            </p>
-          </div>
+          <PageHeader
+            title="Contact Us"
+            description="We'd love to hear from you. Get in touch and we'll respond as soon as possible."
+          />
 
           <div className="grid gap-8 md:grid-cols-2">
-            <Card className="p-8">
-              <h2 className="mb-4 text-2xl font-semibold text-foreground">Get in Touch</h2>
-              <div className="space-y-6 text-muted-foreground">
-                <div>
-                  <h3 className="mb-2 font-semibold text-foreground">General Inquiries</h3>
-                  <p className="text-sm">
-                    For general questions about our services, packages, or how we can help your business.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="mb-2 font-semibold text-foreground">Partnership Opportunities</h3>
-                  <p className="text-sm">
-                    Interested in partnering with us? We're always looking for strategic partnerships that
-                    align with our mission.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="mb-2 font-semibold text-foreground">Support</h3>
-                  <p className="text-sm">
-                    Need help with your account or have a technical question? Our support team is here to
-                    help.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="mb-2 font-semibold text-foreground">Media & Press</h3>
-                  <p className="text-sm">
-                    For media inquiries, press releases, or interview requests, please reach out through the
-                    form.
-                  </p>
-                </div>
-              </div>
+            <Card className="p-6 md:p-8">
+              <CardHeader>
+                <CardTitle className="text-2xl">Get in Touch</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {contactSections.map((section) => (
+                  <div key={section.id}>
+                    <h3 className="mb-2 font-semibold text-foreground">{section.title}</h3>
+                    <p className="text-sm text-muted-foreground">{section.content}</p>
+                  </div>
+                ))}
+              </CardContent>
             </Card>
 
-            <Card className="p-8">
-              <h2 className="mb-6 text-2xl font-semibold text-foreground">Send us a Message</h2>
-              {submitted ? (
-                <div className="rounded-lg border border-green-500 bg-green-50 p-6 text-center dark:bg-green-950">
-                  <p className="text-lg font-semibold text-green-900 dark:text-green-100">
-                    Thank you for reaching out!
-                  </p>
-                  <p className="mt-2 text-green-700 dark:text-green-300">
-                    We've received your message and will get back to you soon.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="grid gap-6 md:grid-cols-2">
+            <Card className="p-6 md:p-8">
+              <CardHeader>
+                <CardTitle className="text-2xl">Send us a Message</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {submitted ? (
+                  <div
+                    className="rounded-lg border border-green-500 bg-green-50 p-6 text-center dark:bg-green-950"
+                    role="alert"
+                    aria-live="polite"
+                  >
+                    <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-green-600 dark:text-green-400" />
+                    <p className="text-lg font-semibold text-green-900 dark:text-green-100">
+                      Thank you for reaching out!
+                    </p>
+                    <p className="mt-2 text-green-700 dark:text-green-300">
+                      We've received your message and will get back to you soon.
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="space-y-6" aria-label="Contact form">
+                    <div className="grid gap-6 md:grid-cols-2">
+                      <div>
+                        <Label htmlFor="name">
+                          Name <span className="text-destructive" aria-label="required">*</span>
+                        </Label>
+                        <Input
+                          id="name"
+                          name="name"
+                          type="text"
+                          required
+                          aria-required="true"
+                          value={formData.name}
+                          onChange={handleChange}
+                          className="mt-2"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="email">
+                          Email <span className="text-destructive" aria-label="required">*</span>
+                        </Label>
+                        <Input
+                          id="email"
+                          name="email"
+                          type="email"
+                          required
+                          aria-required="true"
+                          value={formData.email}
+                          onChange={handleChange}
+                          className="mt-2"
+                        />
+                      </div>
+                    </div>
                     <div>
-                      <Label htmlFor="name">Name</Label>
+                      <Label htmlFor="subject">
+                        Subject <span className="text-destructive" aria-label="required">*</span>
+                      </Label>
                       <Input
-                        id="name"
-                        name="name"
+                        id="subject"
+                        name="subject"
                         type="text"
                         required
-                        value={formData.name}
+                        aria-required="true"
+                        placeholder="What is this regarding?"
+                        value={formData.subject}
                         onChange={handleChange}
                         className="mt-2"
                       />
                     </div>
                     <div>
-                      <Label htmlFor="email">Email</Label>
-                      <Input
-                        id="email"
-                        name="email"
-                        type="email"
+                      <Label htmlFor="message">
+                        Message <span className="text-destructive" aria-label="required">*</span>
+                      </Label>
+                      <Textarea
+                        id="message"
+                        name="message"
                         required
-                        value={formData.email}
+                        aria-required="true"
+                        rows={6}
+                        placeholder="Tell us how we can help..."
+                        value={formData.message}
                         onChange={handleChange}
                         className="mt-2"
                       />
                     </div>
-                  </div>
-                  <div>
-                    <Label htmlFor="subject">Subject</Label>
-                    <Input
-                      id="subject"
-                      name="subject"
-                      type="text"
-                      required
-                      placeholder="What is this regarding?"
-                      value={formData.subject}
-                      onChange={handleChange}
-                      className="mt-2"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="message">Message</Label>
-                    <Textarea
-                      id="message"
-                      name="message"
-                      required
-                      rows={6}
-                      placeholder="Tell us how we can help..."
-                      value={formData.message}
-                      onChange={handleChange}
-                      className="mt-2"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full md:w-auto">
-                    Send Message
-                  </Button>
-                </form>
-              )}
+                    <Button type="submit" className="w-full md:w-auto">
+                      Send Message
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
             </Card>
           </div>
 
-          <Card className="mt-8 p-8">
-            <h2 className="mb-4 text-2xl font-semibold text-foreground">Other Ways to Connect</h2>
-            <div className="grid gap-6 md:grid-cols-3">
-              <div className="rounded-lg border border-border bg-card p-6">
-                <h3 className="mb-2 font-semibold text-foreground">Become an Advisor</h3>
-                <p className="mb-4 text-sm text-muted-foreground">
-                  Join our network of expert advisors and help shape the future of business.
-                </p>
-                <a
-                  href="/become-an-advisor"
-                  className="text-sm font-semibold text-foreground underline hover:text-muted-foreground"
-                >
-                  Learn More →
-                </a>
+          <Card className="mt-8 p-6 md:p-8">
+            <CardHeader>
+              <CardTitle className="text-2xl">Other Ways to Connect</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-6 md:grid-cols-3">
+                <Card className="p-6">
+                  <h3 className="mb-2 font-semibold text-foreground">Become an Advisor</h3>
+                  <p className="mb-4 text-sm text-muted-foreground">
+                    Join our network of expert advisors and help shape the future of business.
+                  </p>
+                  <Button
+                    variant="link"
+                    className="h-auto p-0 text-sm font-semibold"
+                    onClick={() => router.push('/become-an-advisor')}
+                  >
+                    Learn More <ArrowRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </Card>
+                <Card className="p-6">
+                  <h3 className="mb-2 font-semibold text-foreground">Revise Ventures</h3>
+                  <p className="mb-4 text-sm text-muted-foreground">
+                    Interested in investment opportunities? Learn more about our venture arm.
+                  </p>
+                  <Button
+                    variant="link"
+                    className="h-auto p-0 text-sm font-semibold"
+                    onClick={() => router.push('/revise-ventures')}
+                  >
+                    Learn More <ArrowRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </Card>
+                <Card className="p-6">
+                  <h3 className="mb-2 font-semibold text-foreground">Our Story</h3>
+                  <p className="mb-4 text-sm text-muted-foreground">
+                    Learn more about Visorboard and our mission to help businesses grow.
+                  </p>
+                  <Button
+                    variant="link"
+                    className="h-auto p-0 text-sm font-semibold"
+                    onClick={() => router.push('/our-story')}
+                  >
+                    Learn More <ArrowRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </Card>
               </div>
-              <div className="rounded-lg border border-border bg-card p-6">
-                <h3 className="mb-2 font-semibold text-foreground">Revise Ventures</h3>
-                <p className="mb-4 text-sm text-muted-foreground">
-                  Interested in investment opportunities? Learn more about our venture arm.
-                </p>
-                <a
-                  href="/revise-ventures"
-                  className="text-sm font-semibold text-foreground underline hover:text-muted-foreground"
-                >
-                  Learn More →
-                </a>
-              </div>
-              <div className="rounded-lg border border-border bg-card p-6">
-                <h3 className="mb-2 font-semibold text-foreground">Our Story</h3>
-                <p className="mb-4 text-sm text-muted-foreground">
-                  Learn more about Visorboard and our mission to help businesses grow.
-                </p>
-                <a
-                  href="/our-story"
-                  className="text-sm font-semibold text-foreground underline hover:text-muted-foreground"
-                >
-                  Learn More →
-                </a>
-              </div>
-            </div>
+            </CardContent>
           </Card>
         </div>
       </main>
