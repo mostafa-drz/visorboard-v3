@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { FAQ } from '@/components/faq/FAQ';
+import { Testimonials } from '@/components/testimonials/Testimonials';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -115,6 +116,13 @@ export default function Home() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Testimonials Section */}
+      <section className="border-t border-border bg-background py-16">
+        <div className="mx-auto max-w-7xl px-6">
+          <Testimonials />
         </div>
       </section>
 
