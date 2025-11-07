@@ -126,6 +126,18 @@ export const ourStoryContent: PageContent = {
       content:
         'We believe that every company deserves access to world-class talent and AI capabilities without the overhead of traditional hiring. Our mission is to democratize access to expertise and accelerate business growth through innovative workforce solutions.',
     },
+    {
+      id: 'what-we-do',
+      title: 'What We Do',
+      type: 'text',
+      content: [
+        'Visorboard offers a comprehensive suite of services designed to help your business thrive:',
+        '• Pre-built Packages: Choose from curated packages across Product, Design, Growth, Marketing, and more',
+        '• Custom Solutions: Work with our team to create tailored solutions for your specific needs',
+        '• AI-Powered Assistance: Leverage advanced AI agents to automate and enhance your workflows',
+        '• Expert Freelancers: Access a network of vetted professionals ready to support your projects',
+      ],
+    },
   ],
   features: [
     {
