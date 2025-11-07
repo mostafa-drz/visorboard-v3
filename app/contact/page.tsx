@@ -45,7 +45,7 @@ export default function ContactPage() {
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="mx-auto w-full max-w-4xl px-6 py-16">
+        <div className="mx-auto w-full max-w-4xl px-6 py-20 md:py-24">
           <PageHeader
             title="Contact Us"
             description="We'd love to hear from you. Get in touch and we'll respond as soon as possible."

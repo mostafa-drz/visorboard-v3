@@ -21,11 +21,11 @@ export function FeatureGrid({ features, className, columns = 2 }: FeatureGridPro
   };
 
   return (
-    <div className={cn('grid gap-4 md:gap-6', gridCols[columns], className)}>
+    <div className={cn('grid gap-6 md:gap-8', gridCols[columns], className)}>
       {features.map((feature, index) => (
-        <Card key={index} className="p-6">
-          <h3 className="mb-2 text-lg font-semibold text-foreground">{feature.title}</h3>
-          <p className="text-sm text-muted-foreground">{feature.description}</p>
+        <Card key={index} className="p-6 md:p-8">
+          <h3 className="mb-3 text-lg font-semibold text-foreground">{feature.title}</h3>
+          <p className="text-base text-muted-foreground leading-relaxed">{feature.description}</p>
         </Card>
       ))}
     </div>
