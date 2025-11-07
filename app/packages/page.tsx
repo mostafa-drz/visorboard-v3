@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { FAQ } from '@/components/faq/FAQ';
 import { PackageCard } from '@/components/chat/PackageCard';
 import { Button } from '@/components/ui/button';
 import { Package } from '@/lib/types/chat';
@@ -368,6 +369,13 @@ function PackagesPageContent() {
         </div>
       )}
 
+      {/* FAQ Section */}
+      <section className="border-t border-border bg-background py-16">
+        <div className="mx-auto max-w-7xl px-6">
+          <FAQ />
+        </div>
+      </section>
+
       <Footer />
     </div>
   );
@@ -381,6 +389,11 @@ export default function PackagesPage() {
         <main className="flex-1 flex items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </main>
+        <section className="border-t border-border bg-background py-16">
+          <div className="mx-auto max-w-7xl px-6">
+            <FAQ />
+          </div>
+        </section>
         <Footer />
       </div>
     }>
