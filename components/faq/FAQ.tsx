@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -135,15 +134,9 @@ export function FAQ({ items, title = 'FAQs', className }: FAQProps) {
                 
                 {isExpanded && (
                   <div className="pb-6">
-                    <div className="prose prose-sm prose-gray max-w-none text-sm leading-relaxed text-muted-foreground">
-                      <ReactMarkdown
-                        components={{
-                          p: ({ children }) => <p className="mb-0">{children}</p>,
-                        }}
-                      >
-                        {item.answer}
-                      </ReactMarkdown>
-                    </div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {item.answer}
+                    </p>
                   </div>
                 )}
               </div>
