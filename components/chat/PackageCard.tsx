@@ -12,7 +12,7 @@ interface PackageCardProps {
 export function PackageCard({ package: pkg, selected, muted = false, onToggle }: PackageCardProps) {
   return (
     <Card
-      className={`relative cursor-pointer transition-all ${
+      className={`relative cursor-pointer transition-all shadow-none ${
         selected ? 'border-foreground' : 'border-border hover:border-foreground/50'
       } ${muted ? 'opacity-60' : ''}`}
       onClick={onToggle}
