@@ -7,7 +7,15 @@ import { useSearchParams } from 'next/navigation';
 
 function ChatWithParams() {
   const searchParams = useSearchParams();
-  const initialQuery = searchParams.get('q') || '';
+  const query = searchParams.get('q') || '';
+  const category = searchParams.get('category');
+
+  // Enrich initial query with category context if present
+  let initialQuery = query;
+  if (category && query) {
+    // Add category context to the message so AI understands user's browsing context
+    initialQuery = `${query}\n\n[Context: User is browsing ${category} category]`;
+  }
 
   return <ChatInterface initialQuery={initialQuery} />;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -9,15 +9,60 @@ import { Testimonials } from '@/components/testimonials/Testimonials';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
+import { getAllPackages } from '@/lib/firebase/packages';
+import type { Package } from '@/lib/types/chat';
 
 export default function Home() {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All Categories');
+  const [categories, setCategories] = useState<string[]>([]);
+  const [popularPackages, setPopularPackages] = useState<Package[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch categories and popular packages
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const packages = await getAllPackages();
+
+        // Extract unique categories
+        const uniqueCategories = Array.from(new Set(packages.map(pkg => pkg.category))).sort();
+        setCategories(uniqueCategories);
+
+        // Get popular packages (packages with tier or first 5)
+        const popular = packages
+          .filter(pkg => pkg.tier)
+          .slice(0, 5);
+
+        // If not enough packages with tier, fill with random active packages
+        if (popular.length < 5) {
+          const remaining = packages.filter(pkg => !pkg.tier).slice(0, 5 - popular.length);
+          setPopularPackages([...popular, ...remaining]);
+        } else {
+          setPopularPackages(popular);
+        }
+      } catch (error) {
+        console.error('Error fetching packages:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   const handleStartChat = () => {
     if (query.trim()) {
-      router.push(`/chat?q=${encodeURIComponent(query.trim())}`);
+      const params = new URLSearchParams({ q: query.trim() });
+
+      // Add category filter if not "All Categories"
+      if (selectedCategory !== 'All Categories') {
+        params.set('category', selectedCategory);
+      }
+
+      router.push(`/chat?${params.toString()}`);
     }
   };
 
@@ -78,22 +123,28 @@ export default function Home() {
               </Button>
             </div>
 
-            {/* Category and Package Dropdowns */}
+            {/* Category Dropdown */}
             <div className="mt-4 flex items-center gap-3 text-sm">
-              <button className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 hover:bg-accent">
-                <span>Engineering</span>
-                <span className="text-muted-foreground">▾</span>
-              </button>
-              <button className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 hover:bg-accent">
-                <span>All Packages</span>
-                <span className="text-muted-foreground">▾</span>
-              </button>
+              <div className="relative">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 pr-10 hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring appearance-none cursor-pointer"
+                  disabled={loading || categories.length === 0}
+                >
+                  <option value="All Categories">All Categories</option>
+                  {categories.map(category => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+              </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* Browse Packages Section - Placeholder for now */}
+      {/* Browse Packages Section */}
       <section className="border-t border-border bg-background py-16">
         <div className="mx-auto max-w-7xl px-6">
           <div className="mb-8 flex items-center justify-between">
@@ -105,17 +156,46 @@ export default function Home() {
               See all →
             </button>
           </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="rounded-lg border border-border bg-card p-6">
-                <div className="aspect-video rounded-md bg-muted" />
-                <h3 className="mt-4 font-semibold">Package {i}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Coming soon in chat experience...
-                </p>
-              </div>
-            ))}
-          </div>
+
+          {loading ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="rounded-lg border border-border bg-card p-6 animate-pulse">
+                  <div className="aspect-video rounded-md bg-muted" />
+                  <div className="mt-4 h-6 bg-muted rounded" />
+                  <div className="mt-2 h-4 bg-muted rounded w-3/4" />
+                </div>
+              ))}
+            </div>
+          ) : popularPackages.length > 0 ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {popularPackages.slice(0, 4).map((pkg) => (
+                <button
+                  key={pkg.id}
+                  onClick={() => router.push(`/chat?q=${encodeURIComponent(`Tell me about ${pkg.name}`)}`)}
+                  className="group rounded-lg border border-border bg-card p-6 text-left transition-all hover:border-foreground hover:shadow-md"
+                >
+                  {pkg.tier && (
+                    <Badge variant="default" className="mb-3 bg-blue-600 hover:bg-blue-700">
+                      {pkg.tier}
+                    </Badge>
+                  )}
+                  <h3 className="font-semibold group-hover:text-blue-600">{pkg.name}</h3>
+                  <p className="mt-2 text-xs text-muted-foreground uppercase">{pkg.category}</p>
+                  <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+                    {pkg.description}
+                  </p>
+                  {pkg.cost && (
+                    <p className="mt-3 text-sm font-medium text-foreground">{pkg.cost}</p>
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center text-muted-foreground py-8">
+              No packages available yet
+            </div>
+          )}
         </div>
       </section>
 
